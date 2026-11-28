@@ -35,6 +35,9 @@ export interface SimConfigClickEvent {
     optimiserStateId?: number;
 }
 
+/** Fewest org configs with a performance for which percentiles are shown. */
+export const PERCENTILE_MINIMUM = 5;
+
 export type SortColumn = "orgConfigId" | "state" | "avgPerformance" | "percentile";
 export type SortDirection = "asc" | "desc";
 
@@ -138,12 +141,15 @@ export class OrgConfigTableComponent implements OnChanges {
         const validEntries = entries.filter((e) => e.bestPerf !== -Infinity);
         const total = validEntries.length;
 
+        // mid-rank ((rank - 0.5) / n, ties sharing their average rank); none below PERCENTILE_MINIMUM entries, where a
+        // percentile says little
         for (const { orgConfigId, bestPerf } of entries) {
-            if (bestPerf === -Infinity || total === 0) {
+            if (bestPerf === -Infinity || total < PERCENTILE_MINIMUM) {
                 map.set(orgConfigId, null);
             } else {
-                const rank = validEntries.filter((e) => e.bestPerf <= bestPerf).length;
-                map.set(orgConfigId, Math.round((rank / total) * 100));
+                const below = validEntries.filter((e) => e.bestPerf < bestPerf).length;
+                const equal = validEntries.filter((e) => e.bestPerf === bestPerf).length;
+                map.set(orgConfigId, Math.round(((below + (equal + 1) / 2 - 0.5) / total) * 100));
             }
         }
 

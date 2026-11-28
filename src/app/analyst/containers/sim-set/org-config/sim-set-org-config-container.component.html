@@ -2,6 +2,6 @@
 
 <h1>SimSet {{ simSetId }} - OrgConfig Analysis</h1>
 
-<div class="mt-6" *ngIf="stepsData$ | async as stepsData">
-    <arion-sim-set-org-config-view [stepsData]="stepsData" [simSetId]="simSetId"></arion-sim-set-org-config-view>
+<div class="mt-6" *ngIf="simSet$ | async as simSet">
+    <arion-sim-set-org-config-view *ngIf="stepsData$ | async as stepsData" [stepsData]="stepsData" [simSetId]="simSetId" [modelName]="simSet.modelName"></arion-sim-set-org-config-view>
 </div>

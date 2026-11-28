@@ -20,7 +20,7 @@ import { AnalystService } from "src/app/analyst/services/analyst.service";
 import { Views } from "src/app/analyst/constants/analyst.constants";
 import { SpinnerService } from "src/app/root/components/spinner/spinner.service";
 import { Breadcrumb } from "src/app/analyst/widgets/breadcrumbs/breadcrumbs.component";
-import { StepData, OrgConfigGroup } from "../org-config/sim-set-org-config-container.component";
+import { shapeSimSet, ShapedStep } from "src/app/analyst/functions/sim-set-shape";
 
 @Component({
     standalone: false,
@@ -34,7 +34,7 @@ export class SimSetViewContainerComponent implements OnInit, OnDestroy {
     @Output() selected: EventEmitter<number> = new EventEmitter<number>();
     simSetId: number;
     simSetRefresh$!: Observable<SimSetDTO>;
-    stepsData$!: Observable<StepData[]>;
+    stepsData$!: Observable<ShapedStep[]>;
     experiment = isControlExperiment;
     refreshing: boolean = false;
     views = Views;
@@ -94,62 +94,8 @@ export class SimSetViewContainerComponent implements OnInit, OnDestroy {
         );
 
         // Process sim-set data for org-config view
-        this.stepsData$ = this.simSetRefresh$.pipe(
-            map((simSet) => {
-                const stepsData: StepData[] = [];
-
-                if (simSet.optimiserStates) {
-                    for (const optimiserState of simSet.optimiserStates) {
-                        const orgConfigMap = new Map<number, OrgConfigGroup>();
-
-                        // Process convergence tests to group by org config
-                        if ((optimiserState as any).convergenceTests) {
-                            for (const convergenceTest of (optimiserState as any).convergenceTests) {
-                                if (convergenceTest.simConfigs) {
-                                    for (const simConfig of convergenceTest.simConfigs) {
-                                        const orgConfigId = simConfig.orgConfigId || simConfig.orgConfig?.id;
-                                        const configuratorParams = simConfig.orgConfig?.configuratorParams
-                                            ? JSON.stringify(simConfig.orgConfig.configuratorParams)
-                                            : "No params";
-
-                                        if (!orgConfigMap.has(orgConfigId)) {
-                                            orgConfigMap.set(orgConfigId, {
-                                                orgConfigId: orgConfigId,
-                                                orgConfig: simConfig.orgConfig,
-                                                configuratorParams: configuratorParams,
-                                                state: "pending",
-                                                simConfigs: []
-                                            });
-                                        }
-
-                                        orgConfigMap.get(orgConfigId)!.simConfigs.push({
-                                            id: simConfig.id,
-                                            avgPerformance: simConfig.avgPerformance ?? null,
-                                            state: simConfig.state || "pending"
-                                        });
-                                    }
-                                }
-                            }
-                        }
-
-                        // Derive aggregate state for each orgConfig group
-                        const statePriority: StateType[] = ["failed", "running", "pending", "completed"];
-                        for (const group of orgConfigMap.values()) {
-                            const states = group.simConfigs.map((sc) => sc.state);
-                            group.state = statePriority.find((s) => states.includes(s)) || "pending";
-                        }
-
-                        stepsData.push({
-                            stepCount: optimiserState.stepCount,
-                            optimiserStateId: optimiserState.id!,
-                            orgConfigs: Array.from(orgConfigMap.values())
-                        });
-                    }
-                }
-
-                return stepsData;
-            })
-        );
+        // steps, design points and replicates (shared with the SimSet's org config page)
+        this.stepsData$ = this.simSetRefresh$.pipe(map((simSet) => shapeSimSet(simSet)));
     }
 
     ngOnDestroy() {

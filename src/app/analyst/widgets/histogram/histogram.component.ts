@@ -22,6 +22,7 @@ Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, T
 export class HistogramComponent implements OnChanges {
     @Input() data: number[] = [];
     @Input() binCount: number = 20;
+    @Input() xLabel: string = "Avg Performance";
 
     chartData?: ChartConfiguration<"bar">["data"];
     chartOptions: ChartConfiguration<"bar">["options"] = {
@@ -47,6 +48,9 @@ export class HistogramComponent implements OnChanges {
     private lastDataKey = "";
 
     ngOnChanges(changes: SimpleChanges) {
+        if (changes["xLabel"] && (this.chartOptions as any)?.scales?.x?.title) {
+            (this.chartOptions as any).scales.x.title.text = this.xLabel;
+        }
         if (changes["data"]) {
             const key = this.data ? this.data.join(",") : "";
             if (key !== this.lastDataKey) {
@@ -82,9 +86,11 @@ export class HistogramComponent implements OnChanges {
         const bins = new Array(this.binCount).fill(0);
         const labels: string[] = [];
 
+        // enough decimals that neighbouring bins have distinct labels
+        const decimals = Math.min(4, Math.max(0, Math.ceil(-Math.log10(binWidth))));
         for (let i = 0; i < this.binCount; i++) {
             const binStart = min + i * binWidth;
-            labels.push(binStart.toFixed(0));
+            labels.push(binStart.toFixed(decimals));
         }
 
         for (const value of this.data) {

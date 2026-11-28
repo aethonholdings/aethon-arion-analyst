@@ -5,6 +5,7 @@ import { MonitorContainerComponent } from "./monitor/monitor-container.component
 import { FormsModule } from "@angular/forms";
 import { ExperimentCreateContainerComponent } from "./experiment/experiment-create-container.component";
 import { ControlExperimentResultComponent } from "./experiment/control-experiment-result.component";
+import { SimSetSummaryComponent } from "./sim-set/summary/sim-set-summary.component";
 import { SimSetIndexContainerComponent } from "./sim-set/index/sim-set-index-container.component";
 import { AnalystComponentModule } from "../components/analyst-component.module";
 import { SimSetViewContainerComponent } from "./sim-set/view/sim-set-view-container.component";
@@ -31,7 +32,8 @@ import { SimSetOrgConfigContainerComponent } from './sim-set/org-config/sim-set-
         SimSetOrgConfigContainerComponent,
         MonitorContainerComponent,
         ExperimentCreateContainerComponent,
-        ControlExperimentResultComponent
+        ControlExperimentResultComponent,
+        SimSetSummaryComponent
     ],
     imports: [CommonModule, FormsModule, RouterModule, WidgetsModule, AnalystComponentModule, ResultModule],
     exports: [SimSetIndexContainerComponent, SimSetViewContainerComponent, ResultViewContainerComponent]

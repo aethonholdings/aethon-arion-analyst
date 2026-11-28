@@ -48,7 +48,7 @@
     </div>
     <div class="content-block">
         <div [hidden]="activeTab !== 'summary'">
-            <arion-sim-set [dataInstance]="simSetRefresh" [view]="views.VIEW"></arion-sim-set>
+            <arion-sim-set-summary *ngIf="stepsData$ | async as steps" [simSet]="simSetRefresh" [steps]="steps"></arion-sim-set-summary>
         </div>
         <div [hidden]="activeTab !== 'optimiser-steps'">
             <arion-control-experiment-result *ngIf="experiment(simSetRefresh)" [simSet]="simSetRefresh"></arion-control-experiment-result>
@@ -59,7 +59,7 @@
             ></arion-sim-set-state-transition>
         </div>
         <div [hidden]="activeTab !== 'org-configs'">
-            <arion-sim-set-org-config-view *ngIf="stepsData$ | async as stepsData" [stepsData]="stepsData" [simSetId]="simSetId"></arion-sim-set-org-config-view>
+            <arion-sim-set-org-config-view *ngIf="stepsData$ | async as stepsData" [stepsData]="stepsData" [simSetId]="simSetId" [modelName]="simSetRefresh.modelName"></arion-sim-set-org-config-view>
         </div>
     </div>
     <div class="content-block text-right">

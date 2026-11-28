@@ -1,8 +1,14 @@
 import { Component, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from "@angular/core";
 import { Router } from "@angular/router";
-import { StepData } from "src/app/analyst/containers/sim-set/org-config/sim-set-org-config-container.component";
-import { OrgConfigTableRow, SimConfigClickEvent } from "../../../org-config/views/table/org-config-table.component";
+import { designPercentiles, ShapedDesignPoint, ShapedReplicate, ShapedStep, RUN_CAP, SIGNIFICANT_Z } from "src/app/analyst/functions/sim-set-shape";
+import { formatValue, parameterLabel, performanceLabel } from "src/app/analyst/functions/presentation";
 
+/**
+ * A SimSet's org configs by step and design point (SimSet views A1 to A4): each step lists its design points (the
+ * centre first, then each parameter moved up and down) with their mean, the paired difference from the centre and
+ * its standard error, and a percentile among all design points of the SimSet; the replicates (org configs) of a
+ * design point fold out under it. The histogram shows the design point means of one step.
+ */
 @Component({
     standalone: false,
     selector: "arion-sim-set-org-config-view",
@@ -11,66 +17,83 @@ import { OrgConfigTableRow, SimConfigClickEvent } from "../../../org-config/view
     styleUrls: ["./sim-set-org-config-view.component.scss"]
 })
 export class SimSetOrgConfigViewComponent implements OnChanges {
-    @Input() stepsData!: StepData[];
+    @Input() stepsData!: ShapedStep[];
     @Input() simSetId!: number;
-    tableRows: OrgConfigTableRow[] = [];
+    @Input() modelName: string | undefined;
+    /** Steps newest first. */
+    steps: ShapedStep[] = [];
+    percentiles = new Map<number, number | null>();
+    /** Design points whose replicates are shown, by convergence test id. */
+    open = new Set<number>();
+    /** Step whose design point means the histogram shows (default: the latest). */
+    histogramStep: number | null = null;
+    histogramValues: number[] = [];
+    capped: ShapedReplicate[] = [];
+    readonly runCap = RUN_CAP;
+    readonly significantZ = SIGNIFICANT_Z;
 
     constructor(private router: Router) {}
 
     ngOnChanges(changes: SimpleChanges) {
         if (changes["stepsData"] && this.stepsData) {
-            this.tableRows = this.stepsData.flatMap((step) =>
-                step.orgConfigs.map((oc) => ({
-                    stepCount: step.stepCount,
-                    optimiserStateId: step.optimiserStateId,
-                    orgConfigId: oc.orgConfigId,
-                    configHash: this.getOrgConfigHash(oc.orgConfig),
-                    state: oc.state,
-                    simConfigs: oc.simConfigs
-                }))
-            );
-        }
-    }
-
-    navigateToSimConfig(event: SimConfigClickEvent) {
-        const queryParams: any = {
-            simSetId: this.simSetId,
-            orgConfigId: event.orgConfigId
-        };
-        if (event.optimiserStateId) queryParams.optimiserStateId = event.optimiserStateId;
-        this.router.navigate(["/sim-config", event.simConfigId], { queryParams });
-    }
-
-    navigateToOrgConfig(orgConfigId: number) {
-        this.router.navigate(["/org-config", orgConfigId], {
-            queryParams: { simSetId: this.simSetId }
-        });
-    }
-
-    navigateToOptimiserState(optimiserStateId: number) {
-        this.router.navigate(["/optimiser-state", optimiserStateId]);
-    }
-
-    private getOrgConfigHash(orgConfig: any): string {
-        if (!orgConfig) {
-            return "00000000";
-        }
-        const seen = new WeakSet();
-        const jsonStr = JSON.stringify(orgConfig, (key, value) => {
-            if (typeof value === "object" && value !== null) {
-                if (seen.has(value)) {
-                    return "[Circular]";
-                }
-                seen.add(value);
+            this.steps = [...this.stepsData].sort((a, b) => b.stepCount - a.stepCount);
+            this.percentiles = designPercentiles(this.stepsData);
+            if (this.histogramStep === null || !this.steps.some((s) => s.stepCount === this.histogramStep)) {
+                this.histogramStep = this.steps[0]?.stepCount ?? null;
             }
-            return value;
-        });
-        let hash = 0;
-        for (let i = 0; i < jsonStr.length; i++) {
-            const char = jsonStr.charCodeAt(i);
-            hash = (hash << 5) - hash + char;
-            hash = hash & hash;
+            this.selectHistogramStep(this.histogramStep);
         }
-        return Math.abs(hash).toString(16).padStart(8, "0");
+    }
+
+    selectHistogramStep(stepCount: number | null): void {
+        this.histogramStep = stepCount === null ? null : Number(stepCount);
+        const step = this.steps.find((s) => s.stepCount === this.histogramStep);
+        this.histogramValues = (step?.designPoints ?? []).filter((p) => p.mean !== null).map((p) => p.mean as number);
+        this.capped = (step?.designPoints ?? []).flatMap((p) => p.replicates.filter((r) => r.atRunCap));
+    }
+
+    toggle(point: ShapedDesignPoint): void {
+        this.open.has(point.convergenceTestId) ? this.open.delete(point.convergenceTestId) : this.open.add(point.convergenceTestId);
+    }
+
+    /** "Centre", "Incentive gain ↑", "Incentive gain ↓", or the data point id. */
+    pointLabel(point: ShapedDesignPoint): string {
+        if (point.role.kind === "reference") return point.role.id === "x" ? "Centre" : point.role.id === "control" ? "Control" : point.role.id;
+        if (point.role.kind === "perturbed") {
+            const arrow = point.role.direction === 1 ? " ↑" : point.role.direction === -1 ? " ↓" : "";
+            return `${parameterLabel(this.modelName, point.role.id)}${arrow}`;
+        }
+        return point.role.id === "test" ? "Test" : point.role.id;
+    }
+
+    /** The moved parameter's value, e.g. "1.98e-5 per s"; empty for the centre. */
+    pointValue(point: ShapedDesignPoint): string {
+        return point.role.kind === "perturbed" ? formatValue(this.modelName, point.role.id, point.role.value) : "";
+    }
+
+    get performanceName(): string {
+        return performanceLabel(this.modelName);
+    }
+
+    navigateToOptimiserState(id: number) {
+        this.router.navigate(["/optimiser-state", id]);
+    }
+
+    navigateToOrgConfig(id: number) {
+        this.router.navigate(["/org-config", id], { queryParams: { simSetId: this.simSetId } });
+    }
+
+    navigateToSimConfig(replicate: ShapedReplicate, step: ShapedStep) {
+        this.router.navigate(["/sim-config", replicate.simConfigId], {
+            queryParams: { simSetId: this.simSetId, orgConfigId: replicate.orgConfigId, optimiserStateId: step.optimiserStateId }
+        });
+    }
+
+    trackStep(_i: number, step: ShapedStep): number {
+        return step.optimiserStateId;
+    }
+
+    trackPoint(_i: number, point: ShapedDesignPoint): number {
+        return point.convergenceTestId;
     }
 }

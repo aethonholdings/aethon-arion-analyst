@@ -1,0 +1,125 @@
+<div *ngIf="simSet" class="flex flex-col gap-4">
+    <!-- header -->
+    <div>
+        <div class="text-lg font-semibold">{{ simSet.description }}</div>
+        <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm mt-1">
+            <span><arion-status-indicator [status]="$any(simSet.state)"></arion-status-indicator> {{ simSet.state }}</span>
+            <span>Model {{ simSet.modelName }} · {{ optimiserName }} · {{ configuratorName }}</span>
+            <span>Started {{ started ? (started | date: "d MMM y, HH:mm") : "–" }}<ng-container *ngIf="finished">, finished {{ finished | date: "d MMM y, HH:mm" }}</ng-container> ({{ elapsed() }})</span>
+            <span *ngIf="kind === 'gradient-ascent'">{{ steps.length }} step{{ steps.length === 1 ? "" : "s" }}<ng-container *ngIf="maxSteps"> of at most {{ maxSteps | number }}</ng-container></span>
+        </div>
+    </div>
+
+    <!-- outcome: gradient ascent -->
+    <div *ngIf="kind === 'gradient-ascent' && result as r" class="flex flex-col gap-2">
+        <div class="divider my-0">Outcome</div>
+        <div class="stats stats-vertical lg:stats-horizontal shadow-sm">
+            <div class="stat">
+                <div class="stat-title">{{ performanceName }}, start</div>
+                <div class="stat-value text-2xl">{{ r.start ? (r.start.performance | number: "1.1-1") : "–" }}</div>
+                <div class="stat-desc">centre of step {{ r.start?.stepCount ?? "–" }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">{{ performanceName }}, end</div>
+                <div class="stat-value text-2xl">{{ r.final ? (r.final.performance | number: "1.1-1") : "–" }}</div>
+                <div class="stat-desc">centre of step {{ r.final?.stepCount ?? "–" }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Change</div>
+                <div class="stat-value text-2xl">{{ r.change === null ? "–" : (r.change > 0 ? "+" : "") + (r.change | number: "1.1-1") }}</div>
+                <div class="stat-desc">{{ percent(r.relativeChange, 3) }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Best</div>
+                <div class="stat-value text-2xl">{{ r.best ? (r.best.performance | number: "1.1-1") : "–" }}</div>
+                <div class="stat-desc">first reached at step {{ r.best?.stepCount ?? "–" }}</div>
+            </div>
+        </div>
+        <p *ngIf="stop" class="text-sm">{{ stop.text }}</p>
+        <arion-line-chart [points]="chartPoints" xLabel="Step" [yLabel]="performanceName"></arion-line-chart>
+        <p class="text-xs opacity-70">
+            Performance is the mean of the centre's org configs that converged.
+            <ng-container *ngFor="let c of r.cappedSteps">
+                At step {{ c.stepCount }}, {{ c.capped }} org config{{ c.capped === 1 ? "" : "s" }} ran to the run cap; the optimiser's own figure including them is {{ c.optimiserFigure | number: "1.1-1" }}.
+            </ng-container>
+        </p>
+    </div>
+
+    <!-- outcome: control experiment -->
+    <div *ngIf="kind === 'control-experiment'">
+        <div class="divider my-0">Outcome</div>
+        <ng-container *ngIf="experiment as e; else pending">
+            <p class="text-sm">
+                Effect of the board's control step (test − control): <b>{{ e.delta > 0 ? "+" : "" }}{{ e.delta | number: "1.2-2" }}</b>
+                ± {{ e.standardError | number: "1.2-2" }} (95% interval {{ e.ci95[0] | number: "1.2-2" }} to {{ e.ci95[1] | number: "1.2-2" }}),
+                over {{ e.pairs }} paired org configs;
+                {{ e.significant ? "the interval excludes 0." : "the interval includes 0: no detectable effect." }}
+                Details are on the Experiment tab.
+            </p>
+        </ng-container>
+        <ng-template #pending><p class="text-sm opacity-70">{{ stop?.text }}</p></ng-template>
+    </div>
+
+    <!-- parameters found -->
+    <div *ngIf="found.length > 0">
+        <div class="divider my-0">Parameters found</div>
+        <table class="table table-sm max-w-4xl">
+            <thead><tr><th>Parameter</th><th class="text-right">Start</th><th class="text-right">End</th><th class="text-right">Change</th><th>Range</th></tr></thead>
+            <tbody>
+                <tr *ngFor="let p of found">
+                    <td [title]="p.description ?? p.id">{{ p.label }}</td>
+                    <td class="text-right font-mono">{{ p.startText }}</td>
+                    <td class="text-right font-mono">{{ p.finalText }}</td>
+                    <td class="text-right">{{ percent(p.relativeChange, 0) }}</td>
+                    <td>{{ p.rangeText }} <span *ngIf="p.atBound" class="badge badge-warning badge-sm ml-1">at {{ p.atBound }} bound</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- settings -->
+    <div>
+        <div class="divider my-0">Fixed settings</div>
+        <div class="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+            <div *ngFor="let g of fixed">
+                <div class="font-semibold mb-1">{{ g.group }}</div>
+                <div *ngFor="let s of g.settings" class="flex justify-between gap-4" [title]="s.description ?? s.id">
+                    <span class="opacity-70">{{ s.label }}</span><span>{{ s.value }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="grid gap-x-8 gap-y-3 sm:grid-cols-2 text-sm">
+        <div>
+            <div class="divider my-0">Optimiser settings</div>
+            <div *ngFor="let s of optimiser" class="flex justify-between gap-4" [title]="s.description ?? s.id">
+                <span class="opacity-70">{{ s.label }}</span><span>{{ s.value }}</span>
+            </div>
+        </div>
+        <div>
+            <div class="divider my-0">Simulation settings</div>
+            <div *ngFor="let s of simulation" class="flex justify-between gap-4">
+                <span class="opacity-70">{{ s.label }}</span><span>{{ s.value }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- technical -->
+    <details class="text-sm">
+        <summary class="cursor-pointer opacity-80">Technical details</summary>
+        <table class="table table-xs mt-2">
+            <tbody>
+                <tr><td class="w-48">SimSet id</td><td>{{ simSet.id }}</td></tr>
+                <tr><td>Model</td><td>{{ simSet.modelName }}</td></tr>
+                <tr><td>Configurator</td><td class="font-mono">{{ simSet.configuratorName }}</td></tr>
+                <tr><td>Optimiser</td><td class="font-mono">{{ simSet.optimiserName }}</td></tr>
+                <tr>
+                    <td>Current state</td>
+                    <td><a *ngIf="simSet.currentOptimiserStateId" class="link" [routerLink]="['/optimiser-state', simSet.currentOptimiserStateId]">{{ simSet.currentOptimiserStateId }}</a></td>
+                </tr>
+                <tr><td>Optimiser parameters</td><td><pre class="text-xs whitespace-pre-wrap">{{ simSet.optimiserParams | json }}</pre></td></tr>
+                <tr><td>Simulation parameters</td><td><pre class="text-xs whitespace-pre-wrap">{{ simSet.simConfigParams | json }}</pre></td></tr>
+            </tbody>
+        </table>
+    </details>
+</div>

@@ -1,7 +1,96 @@
-<arion-org-config-table
-    [rows]="tableRows"
-    [showStepColumn]="true"
-    (orgConfigClick)="navigateToOrgConfig($event)"
-    (simConfigClick)="navigateToSimConfig($event)"
-    (stepClick)="navigateToOptimiserState($event)"
-></arion-org-config-table>
+<p class="text-sm opacity-80 mb-2">
+    Each step evaluates a few design points: the centre and each optimised parameter moved up (↑) and down (↓). A design
+    point's org configs are replicates of the same settings. "vs centre" is the paired difference from the step's centre
+    with its standard error (marked ★ above {{ significantZ }} standard errors), which is what the optimiser acts on.
+    Replicates that ran to the {{ runCap }}-run cap did not converge and are left out of the means.
+</p>
+
+<div class="flex flex-wrap items-end gap-4 mb-2">
+    <label class="text-sm">
+        Histogram of design point means, step
+        <select class="select select-bordered select-xs ml-1" [ngModel]="histogramStep" (ngModelChange)="selectHistogramStep($event)">
+            <option *ngFor="let s of steps; trackBy: trackStep" [ngValue]="s.stepCount">{{ s.stepCount }}</option>
+        </select>
+    </label>
+    <span *ngIf="capped.length > 0" class="text-sm text-warning">
+        {{ capped.length }} replicate{{ capped.length === 1 ? "" : "s" }} at the run cap in this step, not plotted
+    </span>
+</div>
+<arion-histogram *ngIf="histogramValues.length > 1" [data]="histogramValues" [binCount]="10" [xLabel]="performanceName + ', design point mean (bin start)'"></arion-histogram>
+
+<div class="overflow-x-auto w-full">
+    <table class="table table-xs">
+        <thead>
+            <tr>
+                <th class="w-12">Step</th>
+                <th>Design point</th>
+                <th>Value</th>
+                <th class="text-right">{{ performanceName }} (mean ± s.e.)</th>
+                <th class="text-right">vs centre</th>
+                <th class="text-right" title="Among all design points of the SimSet (mid-rank)">Percentile</th>
+                <th class="text-right">Org configs</th>
+                <th class="text-right">Runs</th>
+                <th>State</th>
+            </tr>
+        </thead>
+        <tbody>
+            <ng-container *ngFor="let step of steps; trackBy: trackStep">
+                <ng-container *ngFor="let point of step.designPoints; first as isFirst; trackBy: trackPoint">
+                    <tr class="clickable-row" [class.border-t-2]="isFirst" (click)="toggle(point)">
+                        <td>
+                            <a *ngIf="isFirst" class="link font-medium" (click)="$event.stopPropagation(); navigateToOptimiserState(step.optimiserStateId)">{{ step.stepCount }}</a>
+                        </td>
+                        <td [class.font-semibold]="point.role.kind === 'reference'">
+                            <span class="opacity-50 mr-1">{{ open.has(point.convergenceTestId) ? "▾" : "▸" }}</span>{{ pointLabel(point) }}
+                            <span class="font-mono opacity-50 ml-1" [title]="point.hash ?? ''">{{ point.hash ? point.hash.slice(0, 8) : "" }}</span>
+                        </td>
+                        <td class="whitespace-nowrap">{{ pointValue(point) }}</td>
+                        <td class="text-right whitespace-nowrap">
+                            <ng-container *ngIf="point.mean !== null; else dash">
+                                {{ point.mean | number: "1.1-1" }}<span class="opacity-60"> ± {{ point.se === null ? "–" : (point.se | number: "1.1-1") }}</span>
+                            </ng-container>
+                        </td>
+                        <td class="text-right whitespace-nowrap">
+                            <ng-container *ngIf="point.difference as d; else noDiff">
+                                <span [class.text-success]="d.significant && d.mean > 0" [class.text-error]="d.significant && d.mean < 0">
+                                    {{ d.mean > 0 ? "+" : "" }}{{ d.mean | number: "1.2-2" }}
+                                </span>
+                                <span class="opacity-60"> ± {{ d.se | number: "1.2-2" }}</span>
+                                <span *ngIf="d.relative !== null" class="opacity-60"> ({{ d.relative * 100 | number: "1.3-3" }}%)</span>
+                                <span *ngIf="d.significant" title="above {{ significantZ }} standard errors"> ★</span>
+                            </ng-container>
+                            <ng-template #noDiff><span class="opacity-50">{{ point.role.kind === "reference" ? "reference" : "–" }}</span></ng-template>
+                        </td>
+                        <td class="text-right">{{ percentiles.get(point.convergenceTestId) === null ? "–" : percentiles.get(point.convergenceTestId) + "%" }}</td>
+                        <td class="text-right">
+                            {{ point.replicates.length }}<span *ngIf="point.atRunCap > 0" class="text-warning" title="at the run cap, left out of the mean"> ({{ point.atRunCap }} capped)</span>
+                        </td>
+                        <td class="text-right">{{ point.runs | number }}</td>
+                        <td><arion-status-indicator [status]="point.state"></arion-status-indicator></td>
+                    </tr>
+                    <ng-container *ngIf="open.has(point.convergenceTestId)">
+                        <tr *ngFor="let r of point.replicates" class="bg-base-200 text-xs" [class.opacity-60]="r.atRunCap">
+                            <td></td>
+                            <td class="pl-6">
+                                replicate {{ r.replicate ?? "–" }} ·
+                                <a class="link" (click)="navigateToOrgConfig(r.orgConfigId)">org config {{ r.orgConfigId }}</a> ·
+                                <a class="link" (click)="navigateToSimConfig(r, step)">sim config {{ r.simConfigId }}</a>
+                            </td>
+                            <td></td>
+                            <td class="text-right whitespace-nowrap">
+                                <ng-container *ngIf="r.mean !== null; else dash">{{ r.mean | number: "1.1-1" }}<span class="opacity-60"> ± {{ r.se === null ? "–" : (r.se | number: "1.1-1") }}</span></ng-container>
+                            </td>
+                            <td colspan="2"><span *ngIf="r.atRunCap" class="badge badge-warning badge-sm">not converged (run cap)</span></td>
+                            <td></td>
+                            <td class="text-right">{{ r.runs | number }}</td>
+                            <td><arion-status-indicator [status]="r.state"></arion-status-indicator></td>
+                        </tr>
+                    </ng-container>
+                </ng-container>
+            </ng-container>
+        </tbody>
+    </table>
+</div>
+<ng-template #dash><span class="opacity-50">–</span></ng-template>
+
+<div *ngIf="steps.length === 0" class="text-center py-8 opacity-70">No optimiser steps yet</div>

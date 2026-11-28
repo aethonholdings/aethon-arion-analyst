@@ -1,3 +1,4 @@
+import { LineChartComponent } from "./line-chart/line-chart.component";
 import { NgModule } from "@angular/core";
 import { StatusIndicatorComponent } from "./status-indicator/status-indicator.component";
 import { PaginationComponent } from "./pagination/pagination.component";
@@ -16,9 +17,9 @@ import { BaseChartDirective, provideCharts, withDefaultRegisterables } from "ng2
 import { HistogramComponent } from "./histogram/histogram.component";
 
 @NgModule({
-    declarations: [StatusIndicatorComponent, PaginationComponent, PivotTableComponent, RegressionComponent, DomainComponent, BreadcrumbsComponent, HistogramComponent],
+    declarations: [StatusIndicatorComponent, PaginationComponent, PivotTableComponent, RegressionComponent, DomainComponent, BreadcrumbsComponent, HistogramComponent, LineChartComponent],
     imports: [CommonModule, MatrixModule, GraphModule, FormsModule, RouterModule, BaseChartDirective],
     providers: [provideCharts(withDefaultRegisterables())],
-    exports: [MatrixComponent, GraphComponent, StatusIndicatorComponent, PaginationComponent, PivotTableComponent, DomainComponent, BreadcrumbsComponent, HistogramComponent]
+    exports: [MatrixComponent, GraphComponent, StatusIndicatorComponent, PaginationComponent, PivotTableComponent, DomainComponent, BreadcrumbsComponent, HistogramComponent, LineChartComponent]
 })
 export class WidgetsModule {}
