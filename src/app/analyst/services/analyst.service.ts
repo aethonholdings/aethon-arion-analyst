@@ -38,6 +38,35 @@ export interface ProgressDTO {
     simSets: ProgressSimSetDTO[];
     processes?: ProgressProcessDTO[];
     expectedNodeVersion?: string | null;
+    /** Known outstanding work and fleet sizes that would finish it (node plan step 3.3). */
+    outlook?: ProgressOutlookDTO;
+}
+
+export interface ProgressOutlookDTO {
+    remainingRuns: number;
+    typicalRunsPerSimConfig: number;
+    processesPerInstance: number;
+    averageRunMs: number | null;
+    minutesAtCurrentRate: number | null;
+    suggestions: { finishMinutes: number; instances: number }[];
+}
+
+/** A remote command for node processes (node plan step 3.1). */
+export type NodeCommandType = "pause" | "resume" | "drain" | "restart" | "set-processes";
+export type NodeCommandScope = "process" | "instance" | "fleet";
+
+export interface NodeCommandDTO {
+    id: number;
+    type: NodeCommandType;
+    scope: NodeCommandScope;
+    target: string | null;
+    args: any;
+    createdAt: string;
+    expiresAt: string;
+    delivered: number;
+    acknowledged: number;
+    failed: number;
+    lastFailure: string | null;
 }
 
 /** A node process as last reported by its heartbeat. */
@@ -88,6 +117,8 @@ export interface FleetDTO {
     counts?: { launching: number; building: number; running: number; stopping: number; pending: number };
     instances?: { id: string; type: string; state: string; phase: "launching" | "building" | "running" | "stopping"; availabilityZone?: string; launchTime?: string }[];
     lastError?: string | null;
+    /** Idle auto-stop (node plan step 3.2). */
+    autoStop?: { idleStopMinutes: number; idleSince: string | null; stopsAt: string | null; lastStoppedAt: string | null };
 }
 
 export interface OrgConfigSummaryDTO {
@@ -227,6 +258,19 @@ export class AnalystService {
 
     scaleFleet$(desired: number): Observable<FleetDTO> {
         return this.apiService.request$<FleetDTO>("FleetController_scale", { body: { desired } });
+    }
+
+    /** Queues a command for node processes (POST /arion/node/command). */
+    sendNodeCommand$(type: NodeCommandType, scope: NodeCommandScope, target?: string, processes?: number): Observable<NodeCommandDTO> {
+        const body: any = { type, scope };
+        if (target !== undefined) body.target = target;
+        if (processes !== undefined) body.processes = processes;
+        return this.apiService.request$<NodeCommandDTO>("NodeController_command", { body });
+    }
+
+    /** The last day's node commands with their delivery counts. */
+    getNodeCommands$(): Observable<NodeCommandDTO[]> {
+        return this.apiService.request$<NodeCommandDTO[]>("NodeController_commands", {});
     }
 
     getProgress$(): Observable<ProgressDTO> {

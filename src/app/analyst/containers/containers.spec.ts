@@ -339,3 +339,62 @@ describe("MonitorContainerComponent processes", () => {
         expect([c.duration(null), c.duration(41000), c.duration(192000), c.duration(5400000)]).toEqual(["–", "41 s", "3.2 min", "1.5 h"]);
     });
 });
+
+describe("MonitorContainerComponent remote commands and fleet outlook", () => {
+    const setup = () => {
+        const calls: any[] = [];
+        const service: any = {
+            getProgress$: () => of(null),
+            sendNodeCommand$: (...args: any[]) => {
+                calls.push(args);
+                return of({ id: 7, type: args[0], scope: args[1], target: args[2] ?? null, delivered: 0, acknowledged: 0, failed: 0 });
+            }
+        };
+        return { c: new MonitorContainerComponent(service), calls };
+    };
+
+    it("queues pause and resume of one process or instance at once, and asks first for the rest", () => {
+        const { c, calls } = setup();
+        const asked: string[] = [];
+        const confirm = (m: string) => (asked.push(m), true);
+        c.sendCommand("pause", "process", "m:i-1:0", undefined, confirm);
+        c.sendCommand("resume", "instance", "i-1", undefined, confirm);
+        expect(asked).toEqual([]);
+        c.sendCommand("drain", "instance", "i-1", undefined, confirm);
+        c.sendCommand("restart", "fleet", undefined, undefined, confirm);
+        c.sendCommand("pause", "fleet", undefined, undefined, confirm);
+        c.sendCommand("set-processes", "instance", "i-1", 2, confirm);
+        expect(asked[0]).toContain("Drain the processes of i-1");
+        expect(asked[1]).toContain("Restart every node process");
+        expect(asked[2]).toContain("Pause every node process");
+        expect(asked[3]).toContain("Run 2 node processes on i-1");
+        expect(calls).toEqual([
+            ["pause", "process", "m:i-1:0", undefined],
+            ["resume", "instance", "i-1", undefined],
+            ["drain", "instance", "i-1", undefined],
+            ["restart", "fleet", undefined, undefined],
+            ["pause", "fleet", undefined, undefined],
+            ["set-processes", "instance", "i-1", 2]
+        ]);
+        expect(c.commandMessage).toContain("Command 7 (set-processes) queued");
+        // declined: nothing sent
+        c.sendCommand("restart", "process", "m:i-1:0", undefined, () => false);
+        expect(calls.length).toBe(6);
+    });
+
+    it("counts down the idle auto-stop and labels finish times", () => {
+        const { c } = setup();
+        const now = "2026-11-28T12:00:00.000Z";
+        const fleet: any = { enabled: true, desired: 2, autoStop: { idleStopMinutes: 15, idleSince: "2026-11-28T11:50:00.000Z", stopsAt: "2026-11-28T12:05:00.000Z", lastStoppedAt: null } };
+        expect(c.autoStopMinutes(fleet, now)).toBe(5);
+        expect(c.autoStopMinutes({ ...fleet, desired: 0 }, now)).toBeNull();
+        expect(c.autoStopMinutes({ ...fleet, autoStop: { ...fleet.autoStop, stopsAt: null } }, now)).toBeNull();
+        expect([30, 60, 120].map((m) => c.finishLabel(m))).toEqual(["30 min", "1 h", "2 h"]);
+    });
+
+    it("finds the command endpoints in the API definition", () => {
+        const spec: any = require("../swagger/swagger.json");
+        expect(spec.paths["/arion/node/command"].post.operationId).toBe("NodeController_command");
+        expect(spec.paths["/arion/node/command"].get.operationId).toBe("NodeController_commands");
+    });
+});

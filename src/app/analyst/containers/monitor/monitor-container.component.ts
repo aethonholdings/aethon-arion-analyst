@@ -1,6 +1,15 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { catchError, EMPTY, map, merge, Observable, shareReplay, Subject, switchMap, takeUntil, timer } from "rxjs";
-import { AnalystService, FleetDTO, ProgressDTO, ProgressProcessDTO, ProgressSimSetDTO } from "src/app/analyst/services/analyst.service";
+import {
+    AnalystService,
+    FleetDTO,
+    NodeCommandDTO,
+    NodeCommandScope,
+    NodeCommandType,
+    ProgressDTO,
+    ProgressProcessDTO,
+    ProgressSimSetDTO
+} from "src/app/analyst/services/analyst.service";
 
 /** Node processes of one instance (an EC2 fleet instance, or a machine outside the fleet). */
 export interface ProcessGroup {
@@ -22,6 +31,11 @@ export const MONITOR_REFRESH_MS = 10000;
 export class MonitorContainerComponent implements OnInit, OnDestroy {
     progress$!: Observable<ProgressDTO>;
     fleet$!: Observable<FleetDTO>;
+    commands$!: Observable<NodeCommandDTO[]>;
+    /** Processes per instance being entered, by instance id. */
+    processTargets: { [instance: string]: number } = {};
+    commandMessage: string | null = null;
+    sending: boolean = false;
     /** Fleet size being entered; null until the fleet is first loaded. */
     fleetTarget: number | null = null;
     fleetMessage: string | null = null;
@@ -61,6 +75,53 @@ export class MonitorContainerComponent implements OnInit, OnDestroy {
             shareReplay({ bufferSize: 1, refCount: true }),
             takeUntil(this.destroy$)
         );
+        this.commands$ = merge(timer(0, MONITOR_REFRESH_MS), this.refresh$).pipe(
+            switchMap(() => this.analystService.getNodeCommands$().pipe(catchError(() => EMPTY))),
+            shareReplay({ bufferSize: 1, refCount: true }),
+            takeUntil(this.destroy$)
+        );
+    }
+
+    /**
+     * Queues a remote command for a process, an instance or the fleet (node plan step 3.1) after confirming the ones
+     * that interrupt work (drain, restart, set-processes, and anything addressed to the fleet).
+     */
+    sendCommand(type: NodeCommandType, scope: NodeCommandScope, target?: string, processes?: number, confirm: (message: string) => boolean = (m) => window.confirm(m)): void {
+        const who = scope === "fleet" ? "every node process" : scope === "instance" ? `the processes of ${target}` : `process ${target}`;
+        const what: { [type: string]: string } = {
+            pause: `Pause ${who}? Runs in progress finish and are posted; no new work until resumed.`,
+            resume: `Resume ${who}?`,
+            drain: `Drain ${who}? Runs in progress are cancelled and handed out again; no new work until resumed.`,
+            restart: `Restart ${who}? Runs in progress are cancelled and handed out again.`,
+            "set-processes": `Run ${processes} node process${processes === 1 ? "" : "es"} on ${target ?? "every instance"}?`
+        };
+        const quiet = (type === "pause" || type === "resume") && scope !== "fleet";
+        if (!quiet && !confirm(what[type])) return;
+        this.sending = true;
+        this.commandMessage = null;
+        this.analystService.sendNodeCommand$(type, scope, target, processes).subscribe({
+            next: (command) => {
+                this.sending = false;
+                this.commandMessage = `Command ${command.id} (${command.type}) queued; processes pick it up with their next heartbeat (within about 10 s).`;
+                this.refresh();
+            },
+            error: (error) => {
+                this.sending = false;
+                this.commandMessage = `The command was not queued: ${error?.message ?? error}`;
+            }
+        });
+    }
+
+    /** Minutes until the idle auto-stop stops the fleet, or null. */
+    autoStopMinutes(fleet: FleetDTO, now: string): number | null {
+        const stopsAt = fleet.autoStop?.stopsAt;
+        if (!stopsAt || !fleet.desired) return null;
+        return Math.max(0, Math.ceil((new Date(stopsAt).getTime() - new Date(now).getTime()) / 60000));
+    }
+
+    /** "30 min", "1 h", "4 h". */
+    finishLabel(minutes: number): string {
+        return minutes < 60 ? `${minutes} min` : `${minutes / 60} h`;
     }
 
     /** Asks for confirmation, then sets the fleet size; the monitor refreshes with the new size. */
@@ -125,6 +186,15 @@ export class MonitorContainerComponent implements OnInit, OnDestroy {
         const index = (p: ProgressProcessDTO) => p.id.split(":").pop() as string;
         for (const group of groups.values()) group.processes.sort((a, b) => index(a).localeCompare(index(b), undefined, { numeric: true }));
         return [...groups.values()].sort((a, b) => (a.phase === null ? 1 : 0) - (b.phase === null ? 1 : 0) || a.instance.localeCompare(b.instance));
+    }
+
+    /** ngFor identities, so that rows (and their inputs) survive the refreshes. */
+    trackGroup(_index: number, group: ProcessGroup): string {
+        return group.instance;
+    }
+
+    trackProcess(_index: number, process: ProgressProcessDTO): string {
+        return process.id;
     }
 
     /** The process index (last part of the node id). */

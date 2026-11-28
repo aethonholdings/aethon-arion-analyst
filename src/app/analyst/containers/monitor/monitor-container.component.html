@@ -67,6 +67,36 @@
                 <button class="btn btn-sm btn-outline btn-error" [disabled]="scaling || fleet.desired === 0" (click)="scaleFleet(fleet, 0)">Stop all</button>
                 <span *ngIf="scaling" class="loading loading-spinner loading-sm"></span>
             </div>
+            <p *ngIf="fleet.autoStop as a" class="text-sm opacity-80 mb-2">
+                <ng-container *ngIf="a.idleStopMinutes > 0; else autoStopOff">
+                    <span *ngIf="autoStopMinutes(fleet, p.generatedAt) as m; else noCountdown" class="text-warning">
+                        No work since {{ ago(a.idleSince, p.generatedAt) }}: the fleet stops in {{ m }} min unless work appears.
+                    </span>
+                    <ng-template #noCountdown>Auto-stop: the fleet stops after {{ a.idleStopMinutes }} min without work.</ng-template>
+                    <span *ngIf="a.lastStoppedAt" class="opacity-70"> Last stopped for idleness {{ ago(a.lastStoppedAt, p.generatedAt) }}.</span>
+                </ng-container>
+                <ng-template #autoStopOff>Auto-stop is off.</ng-template>
+            </p>
+            <div *ngIf="p.outlook as o" class="text-sm mb-2">
+                <ng-container *ngIf="o.remainingRuns > 0; else noWork">
+                    About {{ o.remainingRuns | number }} runs of known work ({{ o.typicalRunsPerSimConfig }} per sim config typically;
+                    later optimiser steps not included)<span *ngIf="o.minutesAtCurrentRate !== null">, about {{ duration(o.minutesAtCurrentRate * 60000) }} at the current rate</span>.
+                    <ng-container *ngIf="o.suggestions.length > 0">
+                        To finish in:
+                        <span *ngFor="let x of o.suggestions; last as isLast" class="whitespace-nowrap">
+                            {{ finishLabel(x.finishMinutes) }}
+                            <button
+                                class="btn btn-xs btn-ghost"
+                                [disabled]="scaling || x.instances === fleet.desired"
+                                [title]="x.instances > (fleet.max ?? 0) ? 'above the fleet maximum of ' + fleet.max : 'set the fleet to ' + x.instances"
+                                (click)="fleetTarget = x.instances > (fleet.max ?? 0) ? (fleet.max ?? 0) : x.instances"
+                            >{{ x.instances }} instance{{ x.instances === 1 ? "" : "s" }}<span *ngIf="x.instances > (fleet.max ?? 0)" class="text-warning">&nbsp;(max {{ fleet.max }})</span></button><span *ngIf="!isLast">·</span>
+                        </span>
+                        <span class="opacity-60">({{ o.processesPerInstance }} processes per instance)</span>
+                    </ng-container>
+                </ng-container>
+                <ng-template #noWork><span class="opacity-60">No outstanding work.</span></ng-template>
+            </div>
             <div *ngIf="fleet.lastError" class="alert alert-warning text-sm mb-2">Instances are not starting: {{ fleet.lastError }}</div>
             <p *ngIf="fleetMessage" class="text-sm mb-2">{{ fleetMessage }}</p>
             <table *ngIf="(fleet.instances ?? []).length > 0" class="table table-xs max-w-2xl">
@@ -85,20 +115,41 @@
     <ng-container *ngIf="processGroups(p.processes, $any(fleet$ | async)) as groups">
         <ng-container *ngIf="groups.length > 0">
             <div class="divider">Processes</div>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="text-sm opacity-70">All processes:</span>
+                <button class="btn btn-xs" [disabled]="sending" (click)="sendCommand('pause', 'fleet')">Pause</button>
+                <button class="btn btn-xs" [disabled]="sending" (click)="sendCommand('resume', 'fleet')">Resume</button>
+                <button class="btn btn-xs btn-outline btn-warning" [disabled]="sending" (click)="sendCommand('drain', 'fleet')">Drain</button>
+                <button class="btn btn-xs btn-outline btn-warning" [disabled]="sending" (click)="sendCommand('restart', 'fleet')">Restart</button>
+                <span *ngIf="sending" class="loading loading-spinner loading-xs"></span>
+                <span *ngIf="commandMessage" class="text-sm">{{ commandMessage }}</span>
+            </div>
             <table class="table table-xs mb-2">
                 <thead>
-                    <tr><th>Process</th><th>State</th><th class="w-1/4">Current run</th><th class="text-right">Runs (failed)</th><th class="text-right">Average run</th><th class="text-right">Memory</th><th>Version</th><th>Heartbeat</th></tr>
+                    <tr><th>Process</th><th>State</th><th class="w-1/4">Current run</th><th class="text-right">Runs (failed)</th><th class="text-right">Average run</th><th class="text-right">Memory</th><th>Version</th><th>Heartbeat</th><th>Control</th></tr>
                 </thead>
                 <tbody>
-                    <ng-container *ngFor="let g of groups">
+                    <ng-container *ngFor="let g of groups; trackBy: trackGroup">
                         <tr class="bg-base-200">
                             <td colspan="8" class="font-mono">
                                 {{ g.instance }}
                                 <span *ngIf="g.phase" class="badge badge-sm ml-2" [ngClass]="phaseBadge(g.phase)">{{ g.phase }}</span>
                                 <span class="opacity-60 ml-2">{{ g.processes.length }} process{{ g.processes.length === 1 ? "" : "es" }}</span>
                             </td>
+                            <td class="whitespace-nowrap">
+                                <button class="btn btn-xs btn-ghost" title="Pause this instance" [disabled]="sending" (click)="sendCommand('pause', 'instance', g.instance)">Pause</button>
+                                <button class="btn btn-xs btn-ghost" title="Resume this instance" [disabled]="sending" (click)="sendCommand('resume', 'instance', g.instance)">Resume</button>
+                                <button class="btn btn-xs btn-ghost text-warning" title="Drain this instance" [disabled]="sending" (click)="sendCommand('drain', 'instance', g.instance)">Drain</button>
+                                <button class="btn btn-xs btn-ghost text-warning" title="Restart this instance's processes" [disabled]="sending" (click)="sendCommand('restart', 'instance', g.instance)">Restart</button>
+                                <span class="join ml-1" *ngIf="g.phase" title="Node processes on this instance (pm2)">
+                                    <input class="input input-bordered input-xs join-item w-14 text-center" type="number" min="1" max="64" step="1"
+                                        [value]="processTargets[g.instance] ?? g.processes.length" (input)="processTargets[g.instance] = $any($event.target).valueAsNumber" />
+                                    <button class="btn btn-xs join-item" [disabled]="sending || (processTargets[g.instance] ?? g.processes.length) === g.processes.length"
+                                        (click)="sendCommand('set-processes', 'instance', g.instance, processTargets[g.instance])">Set</button>
+                                </span>
+                            </td>
                         </tr>
-                        <tr *ngFor="let proc of g.processes" [class.opacity-50]="proc.silent">
+                        <tr *ngFor="let proc of g.processes; trackBy: trackProcess" [class.opacity-50]="proc.silent">
                             <td class="font-mono" [title]="proc.id">#{{ processIndex(proc) }}</td>
                             <td>{{ proc.state }}</td>
                             <td>
@@ -113,10 +164,35 @@
                             <td class="text-right">{{ proc.memoryMb === null ? "–" : proc.memoryMb + " MB" }}</td>
                             <td class="font-mono">{{ proc.version ?? "–" }} <span *ngIf="proc.outdated" class="badge badge-warning badge-sm" [title]="'expected ' + p.expectedNodeVersion">outdated</span></td>
                             <td>{{ ago(proc.lastHeartbeatAt, p.generatedAt) }} <span *ngIf="proc.silent" class="badge badge-error badge-sm">silent</span></td>
+                            <td class="whitespace-nowrap">
+                                <button *ngIf="proc.state !== 'paused' && proc.state !== 'drained'" class="btn btn-xs btn-ghost" [disabled]="sending" (click)="sendCommand('pause', 'process', proc.id)">Pause</button>
+                                <button *ngIf="proc.state === 'paused' || proc.state === 'drained'" class="btn btn-xs btn-ghost" [disabled]="sending" (click)="sendCommand('resume', 'process', proc.id)">Resume</button>
+                                <button class="btn btn-xs btn-ghost text-warning" [disabled]="sending" (click)="sendCommand('drain', 'process', proc.id)">Drain</button>
+                                <button class="btn btn-xs btn-ghost text-warning" [disabled]="sending" (click)="sendCommand('restart', 'process', proc.id)">Restart</button>
+                            </td>
                         </tr>
                     </ng-container>
                 </tbody>
             </table>
+            <ng-container *ngIf="commands$ | async as commands">
+                <details *ngIf="commands.length > 0" class="mb-2">
+                    <summary class="text-sm cursor-pointer">Commands, last 24 hours ({{ commands.length }})</summary>
+                    <table class="table table-xs max-w-3xl">
+                        <thead><tr><th>#</th><th>Command</th><th>For</th><th>Queued</th><th class="text-right">Received</th><th class="text-right">Done</th><th>Failures</th></tr></thead>
+                        <tbody>
+                            <tr *ngFor="let c of commands">
+                                <td>{{ c.id }}</td>
+                                <td>{{ c.type }}<span *ngIf="c.args?.processes"> {{ c.args.processes }}</span></td>
+                                <td class="font-mono">{{ c.scope === "fleet" ? "all processes" : c.target }}</td>
+                                <td>{{ ago(c.createdAt, p.generatedAt) }}</td>
+                                <td class="text-right">{{ c.delivered }}</td>
+                                <td class="text-right">{{ c.acknowledged - c.failed }}</td>
+                                <td><span *ngIf="c.failed > 0" class="text-error" [title]="c.lastFailure ?? ''">{{ c.failed }}: {{ c.lastFailure }}</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </details>
+            </ng-container>
         </ng-container>
     </ng-container>
 
