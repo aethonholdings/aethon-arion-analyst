@@ -1,6 +1,10 @@
 <arion-breadcrumbs [breadcrumbs]="breadcrumbs"></arion-breadcrumbs>
 <div *ngIf="simConfig$ | async as simConfig">
-    <h2>SimConfig {{ simConfig.id }}</h2>
+    <div class="flex justify-between items-baseline">
+        <h2>SimConfig {{ simConfig.id }}</h2>
+        <a *ngIf="simConfig.orgConfigId" class="btn btn-sm btn-primary" [routerLink]="['/experiment/new']" [queryParams]="{ orgConfig: simConfig.orgConfigId }"
+            title="Run this org config's settings with and without the board's control step">Control experiment</a>
+    </div>
     <div class="content-block">
         <div role="tablist" class="tabs tabs-bordered">
             <button
@@ -10,6 +14,15 @@
                 (click)="activeTab = 'summary'"
             >
                 Summary
+            </button>
+            <button
+                *ngIf="simConfig.orgConfigId"
+                role="tab"
+                class="tab"
+                [class.tab-active]="activeTab === 'org-config'"
+                (click)="activeTab = 'org-config'; getOrgConfig$(simConfig.orgConfigId)"
+            >
+                Org config {{ simConfig.orgConfigId }}
             </button>
             <button
                 role="tab"
@@ -24,6 +37,15 @@
     <div class="content-block">
         <div [hidden]="activeTab !== 'summary'">
             <arion-sim-config [dataInstance]="simConfig" [view]="views.CARD"></arion-sim-config>
+        </div>
+        <div [hidden]="activeTab !== 'org-config'">
+            <ng-container *ngIf="orgConfig$ | async as orgConfig">
+                <p class="text-sm mb-2">
+                    <a class="link" [routerLink]="['/org-config', orgConfig.id]" [queryParams]="orgConfigQueryParams()">Open OrgConfig {{ orgConfig.id }}</a>
+                    (all its sim configs and results)
+                </p>
+                <arion-org-config [dataInstance]="orgConfig" [view]="views.VIEW"></arion-org-config>
+            </ng-container>
         </div>
         <div [hidden]="activeTab !== 'results'">
             <arion-histogram [data]="performanceValues"></arion-histogram>

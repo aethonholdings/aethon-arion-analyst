@@ -7,7 +7,7 @@ module.exports = [
     { path: "/sim-set/1/org-config", text: ["SimSet 1 - OrgConfig Analysis", "4753a254"] },
     { path: "/optimiser-state/1", text: ["Optimiser State 1", "Gradient (Slope)"], tabs: ["Org configs", "OrgConfig Exploration"] },
     { path: "/optimiser-state/2", text: ["Optimiser State 2"], tabs: ["Org configs", "OrgConfig Exploration"] },
-    { path: "/sim-config/1", text: ["SimConfig 1"], tabs: ["Results"] },
+    { path: "/sim-config/1", text: ["SimConfig 1", "Control experiment"], tabs: ["Org config 1", "Results"] },
     { path: "/result/46", text: ["Result 46", "Operating profit"], tabs: ["SimConfig", "OrgConfig"] },
     { path: "/org-config", text: ["Summary - All org configs", "Avg Performance/ agent"] },
     { path: "/org-config/1", text: ["OrgConfig 1", "Agent set tensors"], tabs: ["SimConfigs"] },

@@ -1,6 +1,6 @@
 import { Component, Input, ChangeDetectionStrategy } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
-import { SimConfigDTO, ResultDTO } from "aethon-arion-pipeline";
+import { SimConfigDTO, ResultDTO, OrgConfigDTO } from "aethon-arion-pipeline";
 import { Observable, tap } from "rxjs";
 import { Views } from "src/app/analyst/constants/analyst.constants";
 import { AnalystService } from "src/app/analyst/services/analyst.service";
@@ -16,6 +16,8 @@ import { Breadcrumb } from "src/app/analyst/widgets/breadcrumbs/breadcrumbs.comp
 export class SimConfigViewContainerComponent {
     @Input() simConfig$: Observable<SimConfigDTO>;
     results$: Observable<ResultDTO[]> | undefined;
+    /** The sim config's org config, loaded when its tab is first opened. */
+    orgConfig$: Observable<OrgConfigDTO> | undefined;
     performanceValues: number[] = [];
     views = Views;
     activeTab: string = "summary";
@@ -98,6 +100,19 @@ export class SimConfigViewContainerComponent {
                 })
             );
         }
+    }
+
+    getOrgConfig$(orgConfigId: number | undefined): void {
+        if (!orgConfigId || this.orgConfig$) return;
+        this.orgConfig$ = this.analystService.getOrgConfig$(orgConfigId);
+    }
+
+    /** Query parameters that keep the SimSet and step context when opening the org config page. */
+    orgConfigQueryParams(): any {
+        const queryParams: any = {};
+        if (this.simSetId) queryParams.simSetId = this.simSetId;
+        if (this.optimiserStateId) queryParams.optimiserStateId = this.optimiserStateId;
+        return queryParams;
     }
 
     navigateToResult(id: number): void {

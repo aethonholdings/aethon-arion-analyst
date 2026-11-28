@@ -8,6 +8,7 @@ import { C1 } from "aethon-arion-c1";
 import { ExperimentCreateContainerComponent } from "./experiment/experiment-create-container.component";
 import { ControlExperimentResultComponent } from "./experiment/control-experiment-result.component";
 import { MonitorContainerComponent, MONITOR_REFRESH_MS } from "./monitor/monitor-container.component";
+import { SimConfigViewContainerComponent } from "./sim-config/view/sim-config-view-container.component";
 import { discardPeriodicTasks, fakeAsync, tick } from "@angular/core/testing";
 import { c1GradientAscentDefaultOptimiserParams } from "../components/models/c1/constants/analyst-c1.constants";
 
@@ -396,5 +397,24 @@ describe("MonitorContainerComponent remote commands and fleet outlook", () => {
         const spec: any = require("../swagger/swagger.json");
         expect(spec.paths["/arion/node/command"].post.operationId).toBe("NodeController_command");
         expect(spec.paths["/arion/node/command"].get.operationId).toBe("NodeController_commands");
+    });
+});
+
+describe("SimConfigViewContainerComponent org config tab", () => {
+    it("loads the org config once, when its tab is first opened, and keeps the SimSet context for its page", () => {
+        const route: any = {
+            snapshot: {
+                paramMap: { get: () => "4310" },
+                queryParamMap: { get: (k: string) => ({ simSetId: "5", optimiserStateId: "58", orgConfigId: "4310" } as any)[k] ?? null }
+            }
+        };
+        const loaded: number[] = [];
+        const service: any = { getSimConfig$: () => of({ id: 4310, orgConfigId: 4310 }), getOrgConfig$: (id: number) => (loaded.push(id), of({ id })) };
+        const c = new SimConfigViewContainerComponent(route, service, {} as any);
+        expect(c.orgConfig$).toBeUndefined();
+        c.getOrgConfig$(4310);
+        c.getOrgConfig$(4310);
+        expect(loaded).toEqual([4310]);
+        expect(c.orgConfigQueryParams()).toEqual({ simSetId: "5", optimiserStateId: "58" });
     });
 });
