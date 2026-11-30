@@ -35,9 +35,10 @@ export class SimSetCreateContainerComponent implements OnInit {
             this.breadcrumbs = [{ label: "SimSets", route: ["/sim-set"] }, { label: `Clone SimSet ${cloneId}` }];
 
             // Load the simSet to clone
-            this.analystService.getSimSet$(Number(cloneId)).subscribe((simSet) => {
-                // Remove the ID so it creates a new one
-                const { id, ...simSetWithoutId } = simSet;
+            // the summary carries the settings without the org config tensors
+            this.analystService.getSimSetSummary$(Number(cloneId)).subscribe((simSet) => {
+                // Remove the ID so it creates a new one, and the results and version, which a new SimSet has none of
+                const { id, optimiserStates, version, currentOptimiserStateId, ...simSetWithoutId } = simSet as any;
 
                 // Update description to indicate it's a clone
                 this.simSet = {

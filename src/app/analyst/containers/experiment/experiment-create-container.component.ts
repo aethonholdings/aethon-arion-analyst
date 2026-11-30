@@ -61,7 +61,7 @@ export class ExperimentCreateContainerComponent implements OnInit {
                 error: (error) => (this.error = `OrgConfig ${orgConfigId} could not be loaded: ${error?.message ?? error}`)
             });
         } else if (simSetId) {
-            this.analystService.getSimSet$(Number(simSetId)).subscribe({
+            this.analystService.getSimSetSummary$(Number(simSetId)).subscribe({
                 next: (simSet: any) => {
                     this.source = `SimSet ${simSet.id}`;
                     const params = simSet.optimiserParams ?? {};

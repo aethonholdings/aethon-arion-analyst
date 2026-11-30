@@ -7,13 +7,15 @@ import {
     Observable,
     Subject,
     catchError,
+    filter,
     finalize,
     interval,
     map,
     merge,
     shareReplay,
     switchMap,
-    takeUntil
+    takeUntil,
+    tap
 } from "rxjs";
 import { AnalystService } from "src/app/analyst/services/analyst.service";
 
@@ -42,6 +44,10 @@ export class SimSetViewContainerComponent implements OnInit, OnDestroy {
     secondsUntilRefresh: number = 60;
     private destroy$ = new Subject<void>();
     private manualRefresh$ = new Subject<void>();
+    /** Version of the SimSet last loaded; null before the first load. */
+    private loadedVersion: string | null = null;
+    /** The SimSet has completed or failed: its data no longer changes, so it is not polled. */
+    finished: boolean = false;
     breadcrumbs: Breadcrumb[] = [];
 
     constructor(
@@ -71,22 +77,41 @@ export class SimSetViewContainerComponent implements OnInit, OnDestroy {
         // Auto-refresh timer (every 60 seconds)
         // auto refresh every 60 s plus manual refreshes; switchMap drops a stale in-flight request, errors are
         // contained so the refresh stream survives, and shareReplay makes every template subscriber share one request
-        this.simSetRefresh$ = merge(this.analystService.getRefeshTimer$(), this.manualRefresh$).pipe(
-            switchMap(() => {
-                setTimeout(() => {
-                    this.refreshing = true;
-                    this.secondsUntilRefresh = 60;
-                });
-                this.spinnerService.show();
-                return this.analystService.getSimSet$(this.simSetId).pipe(
-                    catchError((error) => {
-                        console.error(error);
-                        return EMPTY;
-                    }),
-                    finalize(() => {
-                        this.spinnerService.hide();
-                        setTimeout(() => (this.refreshing = false));
-                    })
+        // Every minute (and on manual refresh): a finished SimSet is not polled at all; a running one is asked for its
+        // version, and the summary (no org config tensors) is loaded only when the version changed. switchMap drops a
+        // stale in-flight request, errors are contained so the refresh stream survives, and shareReplay makes every
+        // template subscriber share one request.
+        const load$ = () => {
+            setTimeout(() => {
+                this.refreshing = true;
+                this.secondsUntilRefresh = 60;
+            });
+            this.spinnerService.show();
+            return this.analystService.getSimSetSummary$(this.simSetId).pipe(
+                tap((simSet) => {
+                    this.loadedVersion = simSet.version ?? null;
+                    this.finished = simSet.state === "completed" || simSet.state === "failed";
+                }),
+                catchError((error) => {
+                    console.error(error);
+                    return EMPTY;
+                }),
+                finalize(() => {
+                    this.spinnerService.hide();
+                    setTimeout(() => (this.refreshing = false));
+                })
+            );
+        };
+        this.simSetRefresh$ = merge(
+            this.analystService.getRefeshTimer$().pipe(map(() => false)),
+            this.manualRefresh$.pipe(map(() => true))
+        ).pipe(
+            filter((manual) => manual || this.loadedVersion === null || !this.finished),
+            switchMap((manual) => {
+                if (manual || this.loadedVersion === null) return load$();
+                return this.analystService.getSimSetVersion$(this.simSetId).pipe(
+                    switchMap((v) => (v.version === this.loadedVersion ? EMPTY : load$())),
+                    catchError(() => EMPTY)
                 );
             }),
             shareReplay({ bufferSize: 1, refCount: true }),

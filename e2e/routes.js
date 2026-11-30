@@ -3,7 +3,7 @@
 module.exports = [
     { path: "/sim-set", text: ["Fixture SimSet"] },
     { path: "/sim-set/create", text: ["Create New SimSet", "Parameter Space"] },
-    { path: "/sim-set/1", text: ["SimSet 1", "Optimiser steps", "Design point", "vs centre", "Span of control ↑", "Org graph", "Parameters found", "Fixed settings", "Optimiser settings", "Technical details"], tabs: ["Org configs", "Summary"] },
+    { path: "/sim-set/1", text: ["SimSet 1", "Finished: no automatic refresh", "Optimiser steps", "Design point", "vs centre", "Span of control ↑", "Org graph", "Parameters found", "Fixed settings", "Optimiser settings", "Technical details"], tabs: ["Org configs", "Summary"] },
     { path: "/sim-set/1/org-config", text: ["SimSet 1 - OrgConfig Analysis", "c2859a0d", "Centre", "reference"] },
     { path: "/optimiser-state/1", text: ["Optimiser State 1", "Gradient (Slope)"], tabs: ["Org configs", "OrgConfig Exploration"] },
     { path: "/optimiser-state/2", text: ["Optimiser State 2"], tabs: ["Org configs", "OrgConfig Exploration"] },

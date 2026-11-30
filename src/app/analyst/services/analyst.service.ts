@@ -181,6 +181,19 @@ export class AnalystService {
         return this.apiService.request$<SimSetDTO>(operation, options);
     }
 
+    /**
+     * A SimSet without its org configs' agent tensors (GET /sim-set/:id/summary): every step, design point and sim
+     * config, in the shape of getSimSet$, plus `version`. Served from the server's cache while the SimSet is unchanged.
+     */
+    getSimSetSummary$(id: number): Observable<SimSetDTO & { version: string }> {
+        return this.apiService.request$<SimSetDTO & { version: string }>("SimSetController_summary", { params: { id } });
+    }
+
+    /** A stamp that changes whenever the SimSet's data changes (GET /sim-set/:id/version): cheap to poll. */
+    getSimSetVersion$(id: number): Observable<{ id: number; state: string; version: string }> {
+        return this.apiService.request$<{ id: number; state: string; version: string }>("SimSetController_version", { params: { id } });
+    }
+
     createSimSet$(simSetDTO: SimSetDTO): Observable<SimSetDTO> {
         const operation: string = "SimSetController_create";
         const options: APIRequestOptions = { body: simSetDTO };

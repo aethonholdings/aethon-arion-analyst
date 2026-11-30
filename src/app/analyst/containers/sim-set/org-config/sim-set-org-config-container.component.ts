@@ -38,7 +38,7 @@ export class SimSetOrgConfigContainerComponent implements OnInit {
     }
 
     ngOnInit() {
-        this.simSet$ = this.analystService.getSimSet$(this.simSetId).pipe(shareReplay({ bufferSize: 1, refCount: true }));
+        this.simSet$ = this.analystService.getSimSetSummary$(this.simSetId).pipe(shareReplay({ bufferSize: 1, refCount: true }));
         this.stepsData$ = this.simSet$.pipe(map((simSet) => shapeSimSet(simSet)));
     }
 }

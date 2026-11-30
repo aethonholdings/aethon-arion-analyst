@@ -17,12 +17,20 @@ const spinner = () => jasmine.createSpyObj("SpinnerService", ["show", "hide"]);
 const router = () => jasmine.createSpyObj("Router", ["navigate"]);
 
 describe("SimSetViewContainerComponent refresh", () => {
-    it("shares one request per refresh between subscribers, re-fetches on manual refresh, and survives errors", () => {
+    const setup = (state: string = "running") => {
         const timer = new Subject<number>();
-        let calls = 0, fail = false;
+        const calls = { summary: 0, version: 0 };
+        let version = "v1", fail = false;
         const service: any = {
             getRefeshTimer$: () => timer,
-            getSimSet$: () => { calls++; return fail ? throwError(() => new Error("404")) : of({ id: 5, optimiserStates: [] }); }
+            getSimSetSummary$: () => {
+                calls.summary++;
+                return fail ? throwError(() => new Error("404")) : of({ id: 5, state, version, optimiserStates: [] });
+            },
+            getSimSetVersion$: () => {
+                calls.version++;
+                return fail ? throwError(() => new Error("404")) : of({ id: 5, state, version });
+            }
         };
         const sp = spinner();
         const c = new SimSetViewContainerComponent(route(), router(), service, sp);
@@ -30,22 +38,45 @@ describe("SimSetViewContainerComponent refresh", () => {
         const seen: any[] = [], steps: any[] = [];
         c.simSetRefresh$.subscribe((s) => seen.push(s));
         c.stepsData$.subscribe((s) => steps.push(s));
-        timer.next(0);
-        expect(calls).toBe(1); // two template subscriptions, one request
-        expect(seen.length).toBe(1);
-        expect(steps).toEqual([[]]);
-        c.manualRefresh();
-        expect(calls).toBe(2);
-        fail = true;
-        timer.next(1);
-        expect(calls).toBe(3);
-        fail = false;
-        timer.next(2); // the stream is still alive after the error
-        expect(calls).toBe(4);
-        expect(seen.length).toBe(3);
-        expect(sp.show).toHaveBeenCalledTimes(4);
-        expect(sp.hide).toHaveBeenCalledTimes(4); // hidden after the failed request too
-        c.ngOnDestroy();
+        return { c, timer, calls, seen, steps, sp, setVersion: (v: string) => (version = v), setFail: (f: boolean) => (fail = f) };
+    };
+
+    it("loads the summary once, then only checks the version, reloading when it changes; survives errors", () => {
+        const t = setup("running");
+        t.timer.next(0);
+        expect(t.calls).toEqual({ summary: 1, version: 0 }); // two template subscriptions, one request
+        expect(t.seen.length).toBe(1);
+        expect(t.steps).toEqual([[]]);
+        t.timer.next(1); // unchanged: a version check, no reload
+        expect(t.calls).toEqual({ summary: 1, version: 1 });
+        expect(t.seen.length).toBe(1);
+        t.setVersion("v2");
+        t.timer.next(2); // changed: reloaded
+        expect(t.calls).toEqual({ summary: 2, version: 2 });
+        expect(t.seen.length).toBe(2);
+        t.c.manualRefresh(); // manual: always reloads
+        expect(t.calls.summary).toBe(3);
+        t.setFail(true);
+        t.timer.next(3);
+        t.setFail(false);
+        t.setVersion("v3");
+        t.timer.next(4); // the stream is still alive after the error
+        expect(t.calls.summary).toBe(4);
+        expect(t.sp.show).toHaveBeenCalledTimes(t.calls.summary);
+        expect(t.sp.hide).toHaveBeenCalledTimes(t.calls.summary);
+        t.c.ngOnDestroy();
+    });
+
+    it("does not poll a finished SimSet, but reloads it on request", () => {
+        const t = setup("completed");
+        t.timer.next(0);
+        expect(t.c.finished).toBeTrue();
+        t.timer.next(1);
+        t.timer.next(2);
+        expect(t.calls).toEqual({ summary: 1, version: 0 });
+        t.c.manualRefresh();
+        expect(t.calls).toEqual({ summary: 2, version: 0 });
+        t.c.ngOnDestroy();
     });
 });
 
@@ -95,7 +126,7 @@ describe("OrgConfigIndexContainerComponent", () => {
 
 describe("SimSetCreateContainerComponent", () => {
     const make = () => {
-        const service: any = jasmine.createSpyObj("AnalystService", ["createSimSet$", "getSimSet$"]);
+        const service: any = jasmine.createSpyObj("AnalystService", ["createSimSet$", "getSimSetSummary$"]);
         service.createSimSet$.and.returnValue(of({ id: 12 }));
         const r = router();
         const models: any = { getModels: () => [C1] };
@@ -241,7 +272,7 @@ describe("ExperimentCreateContainerComponent", () => {
 
     it("doubles the org configs when re-running an earlier experiment", () => {
         const simSet = { id: 3, description: "exp", simConfigParams: { days: 2 }, optimiserParams: { orgConfigs: 60, config: orgConfig.configuratorParams.data } };
-        const c = create({ simSet: "3" }, { getSimSet$: () => of(simSet) });
+        const c = create({ simSet: "3" }, { getSimSetSummary$: () => of(simSet) });
         c.ngOnInit();
         expect(c.source).toBe("SimSet 3");
         expect(c.form!.orgConfigs).toBe(120);
