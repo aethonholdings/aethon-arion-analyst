@@ -35,7 +35,8 @@ import { C1GradientAscentOptimiserParamsComponent } from './components/c1-gradie
         C1ConfiguratorParamsComponent,
         C1OptimiserStateTransitionsComponent,
         C1OptimiserStateComponent,
-        C1SimSetComponent
+        C1SimSetComponent,
+        C1GradientAscentOptimiserParamsComponent
     ]
 })
 export class C1Module {}

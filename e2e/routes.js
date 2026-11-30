@@ -2,7 +2,8 @@
 // Shared by e2e/record.js (records the API responses from a seeded server) and e2e/smoke.js (replays them).
 module.exports = [
     { path: "/sim-set", text: ["Fixture SimSet"] },
-    { path: "/sim-set/create", text: ["Create New SimSet", "Parameter Space", "Range of spans and layers"] },
+    { path: "/sim-set/create", text: ["Create New SimSet", "Single SimSet", "Spans × layers set", "Parameter Space", "Create SimSet"] },
+    { path: "/sim-set/create?tab=range", text: ["Spans × layers set", "Span 2 · Layers 2", "Span 4 · Layers 3", "set by the range above", "Create 6 SimSets"] },
     { path: "/sim-set/1", text: ["SimSet 1", "Finished: no automatic refresh", "Optimiser steps", "Design point", "vs centre", "Span of control ↑", "Org graph", "Parameters found", "Fixed settings", "Optimiser settings", "Technical details"], tabs: ["Org configs", "Summary"] },
     { path: "/sim-set/1/org-config", text: ["SimSet 1 - OrgConfig Analysis", "c2859a0d", "Centre", "reference"] },
     { path: "/optimiser-state/1", text: ["Optimiser State 1", "Gradient (Slope)"], tabs: ["Org configs", "OrgConfig Exploration"] },

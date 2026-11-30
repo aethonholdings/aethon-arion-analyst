@@ -2,54 +2,15 @@
 
 <h1>Create New SimSet</h1>
 
+<div *ngIf="!isCloning" role="tablist" class="tabs tabs-bordered mt-4">
+    <button role="tab" class="tab" [class.tab-active]="activeTab === 'single'" (click)="selectTab('single')">Single SimSet</button>
+    <button role="tab" class="tab" [class.tab-active]="activeTab === 'range'" (click)="selectTab('range')">Spans × layers set</button>
+</div>
+
+<div *ngIf="activeTab === 'single'">
 <div class="card bg-base-100 shadow-sm mt-6">
     <div class="card-body">
         <arion-sim-set [(dataInstance)]="simSet" [view]="views.CREATE"></arion-sim-set>
-    </div>
-</div>
-
-<div *ngIf="rangeAvailable" class="card bg-base-100 shadow-sm mt-6">
-    <div class="card-body">
-        <label class="label cursor-pointer justify-start gap-3">
-            <input type="checkbox" class="checkbox checkbox-sm" [ngModel]="rangeOn" (ngModelChange)="toggleRange($event)" />
-            <span class="font-semibold">Range of spans and layers</span>
-            <span class="text-sm opacity-70">one SimSet per combination, all other settings as above</span>
-        </label>
-        <ng-container *ngIf="rangeOn && range">
-            <div class="flex flex-wrap gap-6 items-end">
-                <div>
-                    <div class="text-sm opacity-70">Spans</div>
-                    <input class="input input-bordered input-sm w-20" type="number" min="1" step="1" [(ngModel)]="range.spansMin" aria-label="Spans from" />
-                    to
-                    <input class="input input-bordered input-sm w-20" type="number" min="1" step="1" [(ngModel)]="range.spansMax" aria-label="Spans to" />
-                </div>
-                <div>
-                    <div class="text-sm opacity-70">Layers</div>
-                    <input class="input input-bordered input-sm w-20" type="number" min="1" step="1" [(ngModel)]="range.layersMin" aria-label="Layers from" />
-                    to
-                    <input class="input input-bordered input-sm w-20" type="number" min="1" step="1" [(ngModel)]="range.layersMax" aria-label="Layers to" />
-                </div>
-            </div>
-            <p class="text-sm mt-2">
-                Creates <b>{{ creatable.length }} SimSet{{ creatable.length === 1 ? "" : "s" }}</b>
-                (spans and layers fixed in each, not optimised); about {{ totalMbPerStep | number }} MB of database per optimiser step in total.
-                <span *ngIf="combinations.length > creatable.length" class="text-warning">
-                    {{ combinations.length - creatable.length }} combination{{ combinations.length - creatable.length === 1 ? "" : "s" }} above {{ maxAgents }} agents left out.
-                </span>
-            </p>
-            <table *ngIf="combinations.length > 0" class="table table-xs max-w-xl">
-                <thead><tr><th>Spans</th><th>Layers</th><th class="text-right">Agents</th><th class="text-right">Database per step</th><th></th></tr></thead>
-                <tbody>
-                    <tr *ngFor="let c of combinations" [class.opacity-50]="c.tooLarge">
-                        <td>{{ c.spans }}</td>
-                        <td>{{ c.layers }}</td>
-                        <td class="text-right">{{ c.agents | number }}</td>
-                        <td class="text-right">{{ c.bytesPerStep / 1e6 | number: "1.0-1" }} MB</td>
-                        <td><span *ngIf="c.tooLarge" class="badge badge-warning badge-sm">above {{ maxAgents }} agents: not created</span></td>
-                    </tr>
-                </tbody>
-            </table>
-        </ng-container>
     </div>
 </div>
 
@@ -60,10 +21,13 @@
 </div>
 
 <div class="mt-6 flex justify-end">
-    <button class="btn btn-success" [disabled]="creating" (click)="createSimSet()">
+    <button class="btn btn-success" (click)="createSimSet()">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
         </svg>
-        {{ rangeOn ? "Create " + creatable.length + " SimSets" : "Create SimSet" }}
+        Create SimSet
     </button>
 </div>
+</div>
+
+<arion-sim-set-range-create *ngIf="activeTab === 'range'"></arion-sim-set-range-create>

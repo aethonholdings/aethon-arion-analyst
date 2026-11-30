@@ -1,0 +1,66 @@
+<div class="card bg-base-100 shadow-sm mt-6">
+    <div class="card-body space-y-6">
+        <div>
+            <h3>Spans × layers set</h3>
+            <p class="text-sm opacity-70">One gradient ascent SimSet (model C1) per combination of spans and layers below; every other setting is shared and set once here.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-8 items-end">
+            <div>
+                <div class="label-text font-medium mb-1">Spans</div>
+                <input class="input input-bordered input-sm w-20" type="number" min="1" step="1" name="spansMin" [(ngModel)]="range.spansMin" aria-label="Spans from" />
+                to
+                <input class="input input-bordered input-sm w-20" type="number" min="1" step="1" name="spansMax" [(ngModel)]="range.spansMax" aria-label="Spans to" />
+            </div>
+            <div>
+                <div class="label-text font-medium mb-1">Layers</div>
+                <input class="input input-bordered input-sm w-20" type="number" min="1" step="1" name="layersMin" [(ngModel)]="range.layersMin" aria-label="Layers from" />
+                to
+                <input class="input input-bordered input-sm w-20" type="number" min="1" step="1" name="layersMax" [(ngModel)]="range.layersMax" aria-label="Layers to" />
+            </div>
+            <div class="form-control">
+                <label class="label-text font-medium mb-1" for="prefix">Name prefix (optional)</label>
+                <input id="prefix" class="input input-bordered input-sm w-72" type="text" name="prefix" [(ngModel)]="prefix" placeholder="e.g. F, I purposeful" />
+            </div>
+        </div>
+
+        <div>
+            <p class="text-sm">
+                Creates <b>{{ creatable.length }} SimSet{{ creatable.length === 1 ? "" : "s" }}</b>; about {{ totalMbPerStep | number }} MB of database per optimiser step in total.
+                <span *ngIf="combinations.length > creatable.length" class="text-warning">
+                    {{ combinations.length - creatable.length }} combination{{ combinations.length - creatable.length === 1 ? "" : "s" }} above {{ maxAgents }} agents left out.
+                </span>
+            </p>
+            <table *ngIf="combinations.length > 0" class="table table-xs max-w-3xl">
+                <thead><tr><th>Name</th><th class="text-right">Agents</th><th class="text-right">Database per step</th><th></th></tr></thead>
+                <tbody>
+                    <tr *ngFor="let c of combinations" [class.opacity-50]="c.tooLarge">
+                        <td>{{ name(c) }}</td>
+                        <td class="text-right">{{ c.agents | number }}</td>
+                        <td class="text-right">{{ c.bytesPerStep / 1e6 | number: "1.0-1" }} MB</td>
+                        <td><span *ngIf="c.tooLarge" class="badge badge-warning badge-sm">above {{ maxAgents }} agents: not created</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="divider my-0">Shared settings</div>
+        <arion-c1-gradient-ascent-optimiser-params
+            [(gradientAscentParameters)]="$any(simSet).optimiserParams"
+            [lockedParameters]="locked"
+            lockedLabel="set by the range above"
+        ></arion-c1-gradient-ascent-optimiser-params>
+    </div>
+</div>
+
+<div *ngIf="errors.length > 0" class="alert alert-error mt-6" role="alert">
+    <ul>
+        <li *ngFor="let error of errors">{{ error }}</li>
+    </ul>
+</div>
+
+<div class="mt-6 flex justify-end">
+    <button class="btn btn-success" [disabled]="creating || creatable.length === 0" (click)="create()">
+        Create {{ creatable.length }} SimSet{{ creatable.length === 1 ? "" : "s" }}
+    </button>
+</div>

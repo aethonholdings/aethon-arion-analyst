@@ -1,4 +1,4 @@
-import { agentCount, combinations, currentStructure, MAX_AGENTS, simSetFor, supportsStructureRange } from "./structure-range";
+import { agentCount, combinations, currentStructure, MAX_AGENTS, nameFor, simSetFor, supportsStructureRange } from "./structure-range";
 import { c1GradientAscentDefaultOptimiserParams } from "../components/models/c1/constants/analyst-c1.constants";
 
 describe("Spans and layers range", () => {
@@ -24,7 +24,10 @@ describe("Spans and layers range", () => {
         expect([entry(s, "spans").domain.default, entry(s, "spans").domain.optimise]).toEqual([4, false]);
         expect([entry(s, "layers").domain.default, entry(s, "layers").domain.optimise]).toEqual([3, false]);
         expect(entry(s, "layers").domain).toEqual({ type: "discrete", default: 3, optimise: false });
-        expect(s.description).toBe("Base | span 4 | layers 3");
+        expect(s.description).toBe("Span 4 · Layers 3");
+        expect((simSetFor(base, 4, 3, " F, I purposeful ") as any).description).toBe("F, I purposeful · Span 4 · Layers 3");
+        expect(nameFor(2, 5)).toBe("Span 2 · Layers 5");
+        expect(nameFor(2, 5, "  ")).toBe("Span 2 · Layers 5");
         expect(entry(s, "gains.incentive")).toEqual(entry(base, "gains.incentive"));
         expect(s.optimiserParams.iterations).toEqual(base.optimiserParams.iterations);
         expect(s.simConfigParams).toEqual(base.simConfigParams);

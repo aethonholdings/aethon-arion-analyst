@@ -1,5 +1,6 @@
 import { Subject, of, throwError } from "rxjs";
 import { SimSetViewContainerComponent } from "./sim-set/view/sim-set-view-container.component";
+import { SimSetRangeCreateComponent } from "./sim-set/create/range/sim-set-range-create.component";
 import { OptimiserStateViewContainerComponent } from "./optimiser-state/view/optimiser-state-view-container.component";
 import { OrgConfigIndexContainerComponent } from "./org-config/index/org-config-index-container.component";
 import { SimSetCreateContainerComponent } from "./sim-set/create/sim-set-create-container.component";
@@ -148,30 +149,6 @@ describe("SimSetCreateContainerComponent", () => {
         c.createSimSet();
         expect(service.createSimSet$).toHaveBeenCalled();
         expect(r.navigate).toHaveBeenCalledWith(["/sim-set", 12]);
-    });
-    it("creates one SimSet per spans and layers combination, skipping those above the agent limit", () => {
-        const { c, service, r } = make();
-        c.simSet = { modelName: "C1", description: "Sweep", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
-        c.toggleRange(true);
-        c.range = { spansMin: 4, spansMax: 5, layersMin: 4, layersMax: 5 };
-        expect(c.combinations.length).toBe(4);
-        expect(c.creatable.map((x) => `${x.spans}x${x.layers}`)).toEqual(["4x4", "5x4"]);
-        c.createSimSet();
-        const sent = service.createSimSet$.calls.allArgs().map((a: any[]) => a[0].description);
-        expect(sent).toEqual(["Sweep | span 4 | layers 4", "Sweep | span 5 | layers 4"]);
-        expect(r.navigate).toHaveBeenCalledWith(["/sim-set"]);
-    });
-    it("reports the combinations that failed and keeps the ones created", () => {
-        const { c, service, r } = make();
-        let n = 0;
-        service.createSimSet$.and.callFake(() => (++n === 2 ? throwError(() => ({ message: "boom" })) : of({ id: n })));
-        c.simSet = { modelName: "C1", description: "S", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
-        c.toggleRange(true);
-        c.range = { spansMin: 2, spansMax: 3, layersMin: 2, layersMax: 2 };
-        c.createSimSet();
-        expect(service.createSimSet$).toHaveBeenCalledTimes(2);
-        expect(c.errors).toEqual(["1 of 2 SimSets created; these failed:", "span 3, layers 2: boom"]);
-        expect(r.navigate).not.toHaveBeenCalled();
     });
     it("shows the server's error message when creation fails", () => {
         const { c, service } = make();
@@ -471,5 +448,73 @@ describe("SimConfigViewContainerComponent org config tab", () => {
         c.getOrgConfig$(4310);
         expect(loaded).toEqual([4310]);
         expect(c.orgConfigQueryParams()).toEqual({ simSetId: "5", optimiserStateId: "58" });
+    });
+});
+
+describe("SimSetRangeCreateComponent (spans × layers set)", () => {
+    const make = () => {
+        const service: any = jasmine.createSpyObj("AnalystService", ["createSimSet$"]);
+        service.createSimSet$.and.returnValue(of({ id: 1 }));
+        const r = router();
+        const c = new SimSetRangeCreateComponent(service, r, { getModels: () => [C1] } as any);
+        return { c, service, r };
+    };
+
+    it("creates one named SimSet per combination, spans and layers fixed, other settings shared, large ones left out", () => {
+        const { c, service, r } = make();
+        c.range = { spansMin: 4, spansMax: 5, layersMin: 3, layersMax: 5 };
+        c.prefix = "F, I purposeful";
+        expect(c.combinations.length).toBe(6);
+        expect(c.creatable.map((x) => c.name(x))).toEqual([
+            "F, I purposeful · Span 4 · Layers 3",
+            "F, I purposeful · Span 4 · Layers 4",
+            "F, I purposeful · Span 5 · Layers 3",
+            "F, I purposeful · Span 5 · Layers 4"
+        ]);
+        c.create();
+        const sent = service.createSimSet$.calls.allArgs().map((a: any[]) => a[0]);
+        expect(sent.map((x: any) => x.description)).toEqual(c.creatable.map((x) => c.name(x)));
+        const fixed = (x: any, id: string) => x.optimiserParams.parameterSpace.find((p: any) => p.id === id).domain;
+        expect(fixed(sent[1], "spans")).toEqual({ type: "discrete", default: 4, optimise: false });
+        expect(fixed(sent[1], "layers")).toEqual({ type: "discrete", default: 4, optimise: false });
+        expect(sent.every((x: any) => x.modelName === "C1" && x.optimiserName === "C1GradientAscentOptimiser")).toBeTrue();
+        expect(fixed(sent[0], "gains.incentive")).toEqual(fixed(c.simSet, "gains.incentive"));
+        expect(r.navigate).toHaveBeenCalledWith(["/sim-set"]);
+    });
+
+    it("lists the combinations that failed and keeps the ones created", () => {
+        const { c, service, r } = make();
+        let n = 0;
+        service.createSimSet$.and.callFake(() => (++n === 2 ? throwError(() => ({ message: "boom" })) : of({ id: n })));
+        c.range = { spansMin: 2, spansMax: 3, layersMin: 2, layersMax: 2 };
+        c.create();
+        expect(c.errors).toEqual(["1 of 2 SimSets created; these failed:", "Span 3 · Layers 2: boom"]);
+        expect(r.navigate).not.toHaveBeenCalled();
+    });
+
+    it("creates nothing for an empty or oversized range", () => {
+        const { c, service } = make();
+        c.range = { spansMin: 5, spansMax: 5, layersMin: 5, layersMax: 6 };
+        c.create();
+        expect(service.createSimSet$).not.toHaveBeenCalled();
+        expect(c.errors[0]).toContain("create no SimSet");
+    });
+});
+
+describe("SimSetCreateContainerComponent tabs", () => {
+    const withQuery = (q: any) => ({ snapshot: { paramMap: { get: () => null }, queryParamMap: { get: (k: string) => q[k] ?? null } } }) as any;
+    const service: any = jasmine.createSpyObj("AnalystService", ["createSimSet$", "getSimSetSummary$"]);
+    service.getSimSetSummary$.and.returnValue(of({ id: 2, description: "x", optimiserParams: {} }));
+
+    it("opens the single SimSet form by default and when cloning, the set form with ?tab=range", () => {
+        const a = new SimSetCreateContainerComponent(service, router(), withQuery({}), { getModels: () => [C1] } as any);
+        a.ngOnInit();
+        expect(a.activeTab).toBe("single");
+        const b = new SimSetCreateContainerComponent(service, router(), withQuery({ tab: "range" }), { getModels: () => [C1] } as any);
+        b.ngOnInit();
+        expect(b.activeTab).toBe("range");
+        const c = new SimSetCreateContainerComponent(service, router(), withQuery({ tab: "range", cloneId: "2" }), { getModels: () => [C1] } as any);
+        c.ngOnInit();
+        expect(c.activeTab).toBe("single");
     });
 });

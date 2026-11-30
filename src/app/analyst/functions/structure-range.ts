@@ -56,11 +56,17 @@ export function combinations(range: StructureRange): StructureCombination[] {
     return result;
 }
 
+/** The generated name of a combination's SimSet: "Span 3 · Layers 4", after the prefix when there is one. */
+export function nameFor(spans: number, layers: number, prefix?: string): string {
+    const name = `Span ${spans} · Layers ${layers}`;
+    return prefix && prefix.trim() ? `${prefix.trim()} · ${name}` : name;
+}
+
 /**
  * The SimSet for one combination: a deep copy of the form's SimSet with spans and layers fixed at the combination's
- * values (not optimised), and the description suffixed with them.
+ * values (not optimised), named by nameFor.
  */
-export function simSetFor(simSet: SimSetDTO, spans: number, layers: number): SimSetDTO {
+export function simSetFor(simSet: SimSetDTO, spans: number, layers: number, prefix?: string): SimSetDTO {
     const copy: any = JSON.parse(JSON.stringify(simSet));
     const space: any[] = copy.optimiserParams?.parameterSpace ?? [];
     for (const [id, value] of [["spans", spans], ["layers", layers]] as [string, number][]) {
@@ -73,7 +79,7 @@ export function simSetFor(simSet: SimSetDTO, spans: number, layers: number): Sim
         }
     }
     if (copy.optimiserParams) copy.optimiserParams.parameterSpace = space;
-    copy.description = `${simSet.description ? simSet.description + " " : ""}| span ${spans} | layers ${layers}`;
+    copy.description = nameFor(spans, layers, prefix);
     return copy as SimSetDTO;
 }
 

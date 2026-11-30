@@ -15,6 +15,11 @@ export class C1GradientAscentOptimiserParamsComponent implements OnInit {
     @Output() gradientAscentParametersChange: EventEmitter<GradientAscentParameters> =
         new EventEmitter<GradientAscentParameters>();
 
+    /** Parameters shown as set elsewhere and not editable here (e.g. spans and layers in a spans × layers set). */
+    @Input() lockedParameters: string[] = [];
+    /** Text shown in place of a locked parameter's editor. */
+    @Input() lockedLabel: string = "set elsewhere";
+
     domainDefinitions: { [key: string]: DomainDefinition } = {};
 
     constructor() {

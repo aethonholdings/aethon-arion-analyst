@@ -70,10 +70,12 @@
                 </div>
                 <div class="flex-1">
                     <arion-domain
+                        *ngIf="!lockedParameters.includes(param.id)"
                         [(values)]="param.domain"
                         [definition]="domainDefinitions[param.id]"
                         [readonly]="false"
                     ></arion-domain>
+                    <span *ngIf="lockedParameters.includes(param.id)" class="badge badge-info">{{ lockedLabel }}</span>
                 </div>
             </div>
         </div>
