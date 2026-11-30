@@ -1,6 +1,16 @@
 import { Component, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { SimSetDTO } from "aethon-arion-pipeline";
+import { catchError, concatMap, from, map, of, toArray } from "rxjs";
+import {
+    combinations,
+    currentStructure,
+    MAX_AGENTS,
+    simSetFor,
+    StructureCombination,
+    StructureRange,
+    supportsStructureRange
+} from "src/app/analyst/functions/structure-range";
 import { Views } from "src/app/analyst/constants/analyst.constants";
 import { AnalystService } from "src/app/analyst/services/analyst.service";
 import { ModelService } from "src/app/analyst/services/model.service";
@@ -19,6 +29,11 @@ export class SimSetCreateContainerComponent implements OnInit {
     breadcrumbs: Breadcrumb[] = [{ label: "SimSets", route: ["/sim-set"] }, { label: "Create New SimSet" }];
     isCloning: boolean = false;
     errors: string[] = [];
+    /** Create one SimSet per combination of spans and layers in a range instead of a single SimSet. */
+    rangeOn: boolean = false;
+    range: StructureRange | null = null;
+    creating: boolean = false;
+    readonly maxAgents = MAX_AGENTS;
 
     constructor(
         private analystService: AnalystService,
@@ -50,7 +65,38 @@ export class SimSetCreateContainerComponent implements OnInit {
         }
     }
 
+    /** Whether the range option applies (the model's parameter space has spans and layers). */
+    get rangeAvailable(): boolean {
+        return supportsStructureRange(this.simSet);
+    }
+
+    toggleRange(on: boolean): void {
+        this.rangeOn = on;
+        if (on && !this.range) {
+            const current = currentStructure(this.simSet);
+            this.range = { spansMin: current.spans, spansMax: current.spans, layersMin: current.layers, layersMax: current.layers };
+        }
+    }
+
+    /** The combinations the range creates (and those too large to create). */
+    get combinations(): StructureCombination[] {
+        return this.range ? combinations(this.range) : [];
+    }
+
+    get creatable(): StructureCombination[] {
+        return this.combinations.filter((c) => !c.tooLarge);
+    }
+
+    /** Estimated database growth per optimiser step of all the SimSets the range creates (MB). */
+    get totalMbPerStep(): number {
+        return Math.round(this.creatable.reduce((sum, c) => sum + c.bytesPerStep, 0) / 1e6);
+    }
+
     createSimSet(): void {
+        if (this.rangeOn) {
+            this.createRange();
+            return;
+        }
         // validate with the same optimiser rules the server applies, before submitting
         this.errors = this.validate();
         if (this.errors.length > 0) return;
@@ -61,13 +107,53 @@ export class SimSetCreateContainerComponent implements OnInit {
         });
     }
 
+    /**
+     * Creates one SimSet per combination of spans and layers in the range (combinations above MAX_AGENTS are left
+     * out), one after another; opens the SimSet list when all were created, else lists the ones that failed.
+     */
+    createRange(): void {
+        this.errors = [];
+        const todo = this.creatable;
+        if (todo.length === 0) {
+            this.errors = [`The range creates no SimSet: check the bounds (at most ${MAX_AGENTS} agents per SimSet)`];
+            return;
+        }
+        for (const c of todo) {
+            const problems = this.validate(simSetFor(this.simSet, c.spans, c.layers));
+            if (problems.length > 0) {
+                this.errors = problems.map((p) => `span ${c.spans}, layers ${c.layers}: ${p}`);
+                return;
+            }
+        }
+        this.creating = true;
+        from(todo)
+            .pipe(
+                concatMap((c) =>
+                    this.analystService.createSimSet$(simSetFor(this.simSet, c.spans, c.layers)).pipe(
+                        map(() => null as string | null),
+                        catchError((error) =>
+                            of(`span ${c.spans}, layers ${c.layers}: ${error?.error?.error?.message || error?.message || "creation failed"}`)
+                        )
+                    )
+                ),
+                toArray()
+            )
+            .subscribe((outcomes) => {
+                this.creating = false;
+                const failed = outcomes.filter((o): o is string => o !== null);
+                if (failed.length === 0) {
+                    this.router.navigate(["/sim-set"]);
+                } else {
+                    this.errors = [`${todo.length - failed.length} of ${todo.length} SimSets created; these failed:`, ...failed];
+                }
+            });
+    }
+
     /** Problems with the current optimiser parameters (empty when valid). */
-    validate(): string[] {
-        const model = this.modelService.getModels().find((m) => m.name === this.simSet.modelName);
-        if (!model) return [`Unknown model ${this.simSet.modelName}`];
-        const optimiser = this.simSet.optimiserName
-            ? model.getOptimiser(this.simSet.optimiserName)
-            : model.getDefaultOptimiser();
-        return optimiser.validateParameters(this.simSet.optimiserParams);
+    validate(simSet: SimSetDTO = this.simSet): string[] {
+        const model = this.modelService.getModels().find((m) => m.name === simSet.modelName);
+        if (!model) return [`Unknown model ${simSet.modelName}`];
+        const optimiser = simSet.optimiserName ? model.getOptimiser(simSet.optimiserName) : model.getDefaultOptimiser();
+        return optimiser.validateParameters(simSet.optimiserParams);
     }
 }

@@ -149,6 +149,30 @@ describe("SimSetCreateContainerComponent", () => {
         expect(service.createSimSet$).toHaveBeenCalled();
         expect(r.navigate).toHaveBeenCalledWith(["/sim-set", 12]);
     });
+    it("creates one SimSet per spans and layers combination, skipping those above the agent limit", () => {
+        const { c, service, r } = make();
+        c.simSet = { modelName: "C1", description: "Sweep", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
+        c.toggleRange(true);
+        c.range = { spansMin: 4, spansMax: 5, layersMin: 4, layersMax: 5 };
+        expect(c.combinations.length).toBe(4);
+        expect(c.creatable.map((x) => `${x.spans}x${x.layers}`)).toEqual(["4x4", "5x4"]);
+        c.createSimSet();
+        const sent = service.createSimSet$.calls.allArgs().map((a: any[]) => a[0].description);
+        expect(sent).toEqual(["Sweep | span 4 | layers 4", "Sweep | span 5 | layers 4"]);
+        expect(r.navigate).toHaveBeenCalledWith(["/sim-set"]);
+    });
+    it("reports the combinations that failed and keeps the ones created", () => {
+        const { c, service, r } = make();
+        let n = 0;
+        service.createSimSet$.and.callFake(() => (++n === 2 ? throwError(() => ({ message: "boom" })) : of({ id: n })));
+        c.simSet = { modelName: "C1", description: "S", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
+        c.toggleRange(true);
+        c.range = { spansMin: 2, spansMax: 3, layersMin: 2, layersMax: 2 };
+        c.createSimSet();
+        expect(service.createSimSet$).toHaveBeenCalledTimes(2);
+        expect(c.errors).toEqual(["1 of 2 SimSets created; these failed:", "span 3, layers 2: boom"]);
+        expect(r.navigate).not.toHaveBeenCalled();
+    });
     it("shows the server's error message when creation fails", () => {
         const { c, service } = make();
         service.createSimSet$.and.returnValue(throwError(() => ({ error: { error: { message: "Invalid optimiser parameters: x" } } })));
