@@ -7,7 +7,7 @@ module.exports = [
     { path: "/sim-set/create?tab=range", text: ["Spans × layers set", "Span 2 · Layers 2", "Span 4 · Layers 3", "set by the range above", "Create 6 SimSets"] },
     { path: "/sim-set/1", text: ["SimSet 1", "Finished: no automatic refresh", "Step 1", "of at most 1,000", "2 of 4 design points converged", "about 62% of the step done", "192,464", "results in this step", "Optimiser steps", "Design point", "vs centre", "Span of control ↑", "Org graph", "Parameters found", "Fixed settings", "Optimiser settings", "Technical details"], tabs: ["Org configs", "Summary"] },
     { path: "/sim-set/1/org-config", text: ["SimSet 1 - OrgConfig Analysis", "c2859a0d", "Centre", "reference"] },
-    { path: "/optimiser-state/1", text: ["Optimiser State 1", "Gradient (Slope)"], tabs: ["Org configs", "OrgConfig Exploration"] },
+    { path: "/optimiser-state/1", text: ["Optimiser State 1", "Gradient (Slope)", "+δ", "−δ"], tabs: ["Org configs", "OrgConfig Exploration"] },
     { path: "/optimiser-state/2", text: ["Optimiser State 2"], tabs: ["Org configs", "OrgConfig Exploration"] },
     { path: "/sim-config/1", text: ["SimConfig 1", "Control experiment"], tabs: ["Org config 1", "Results"] },
     { path: "/result/46", text: ["Result 46", "Operating profit"], tabs: ["SimConfig", "OrgConfig"] },

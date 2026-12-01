@@ -37,4 +37,14 @@ export class C1OptimiserStateComponent implements OnChanges {
         this.x = this.optimiserState.optimiserData.dataPoints.find((dataPoint) => dataPoint.id === "x");
         this.del = this.optimiserState.optimiserData.dataPoints.filter((dataPoint) => dataPoint.id !== "x");
     }
+
+    /**
+     * Which side of x a gradient point lies on: "+δ" or "−δ" for numerical parameters (continuous: x ± derivative step;
+     * discrete: x ± 1), from the sign of its input change; null for categorical alternatives, whose value row names them.
+     */
+    side(parameter: DataPoint<ConfiguratorParamsDTO<C1ConfiguratorParamData>, GradientAscentOutput>): string | null {
+        const xDelta = parameter.data?.outputs?.xDelta;
+        if (typeof xDelta !== "number" || xDelta === 0) return null;
+        return xDelta > 0 ? "+δ" : "−δ";
+    }
 }

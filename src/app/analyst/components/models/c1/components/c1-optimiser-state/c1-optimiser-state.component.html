@@ -13,6 +13,7 @@
                 <th class="bg-base-300" scope="col"></th>
                 <th *ngFor="let parameter of del" class="min-w-[140px] text-right bg-base-300" scope="col">
                     <span class="font-mono text-xs">{{ parameter.id }}</span>
+                    <span *ngIf="side(parameter) as label" class="block font-mono text-xs opacity-70">{{ label }}</span>
                 </th>
             </tr>
         </thead>
