@@ -208,9 +208,11 @@ export class MonitorContainerComponent implements OnInit, OnDestroy {
         return Math.min(100, Math.round((100 * process.clockTick) / process.totalClockTicks));
     }
 
-    /** "45 s", "3.2 min" or "1.4 h". */
+    /** "167 ms", "2.3 s", "45 s", "3.2 min" or "1.4 h". */
     duration(ms: number | null | undefined): string {
         if (ms === null || ms === undefined) return "–";
+        if (ms < 1000) return `${Math.round(ms)} ms`;
+        if (ms < 10000) return `${(ms / 1000).toFixed(1)} s`;
         if (ms < 60000) return `${Math.round(ms / 1000)} s`;
         if (ms < 3600000) return `${(ms / 60000).toFixed(1)} min`;
         return `${(ms / 3600000).toFixed(1)} h`;

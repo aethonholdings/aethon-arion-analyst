@@ -380,6 +380,7 @@ describe("MonitorContainerComponent processes", () => {
         expect(c.runPercent(proc("a", null, { clockTick: 1440, totalClockTicks: 5760 }))).toBe(25);
         expect(c.runPercent(proc("a", null))).toBeNull();
         expect([c.duration(null), c.duration(41000), c.duration(192000), c.duration(5400000)]).toEqual(["–", "41 s", "3.2 min", "1.5 h"]);
+        expect([c.duration(0), c.duration(167), c.duration(999.6), c.duration(2294), c.duration(9949)]).toEqual(["0 ms", "167 ms", "1000 ms", "2.3 s", "9.9 s"]);
     });
 });
 
