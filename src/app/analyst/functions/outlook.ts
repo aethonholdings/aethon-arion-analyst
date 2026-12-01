@@ -13,12 +13,13 @@ export interface FullFleetEstimate {
 }
 
 /**
- * The measured rate per instance times the fleet maximum, but never above the best rate of the last day when that
+ * The measured rate per instance times the fleet maximum (at least the measured rate), but never above the best rate of the last day when that
  * rate came from at least as many instances: beyond that the server, not the fleet, limits throughput.
  */
 export function fullFleetEstimate(outlook: ProgressOutlookDTO | undefined, fleetMax: number | undefined): FullFleetEstimate | null {
     if (!outlook || !fleetMax || outlook.resultsPerInstanceMinute === null || outlook.resultsPerInstanceMinute <= 0) return null;
-    let rate = outlook.resultsPerInstanceMinute * fleetMax;
+    // never below the measured rate: instances replaced during the window (Spot) count twice in the per-instance figure
+    let rate = Math.max(outlook.resultsPerInstanceMinute * fleetMax, outlook.resultsPerMinute);
     let capped = false;
     if (outlook.bestResultsPerMinute !== null && outlook.bestInstances !== null && outlook.bestInstances >= fleetMax && outlook.bestResultsPerMinute < rate) {
         rate = outlook.bestResultsPerMinute;

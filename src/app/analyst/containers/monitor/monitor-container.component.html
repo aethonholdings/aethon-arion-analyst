@@ -9,7 +9,11 @@
 
 <div *ngIf="error" class="alert alert-warning my-4">Progress unavailable: {{ error }}</div>
 
-<ng-container *ngIf="progress$ | async as p">
+<ng-template #loadingProgress>
+    <div *ngIf="!error" class="flex items-center gap-3 my-8 opacity-70"><span class="loading loading-spinner loading-md"></span> Loading progress…</div>
+</ng-template>
+
+<ng-container *ngIf="progress$ | async as p; else loadingProgress">
     <ng-container *ngIf="{ fleet: fleet$ | async } as f">
         <div *ngIf="noResults(p, f.fleet) as w" class="alert alert-error my-4">
             <span>

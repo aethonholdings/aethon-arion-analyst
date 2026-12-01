@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from "@angular/core";
-import { catchError, EMPTY, map, merge, Observable, shareReplay, Subject, switchMap, takeUntil, timer } from "rxjs";
+import { catchError, EMPTY, exhaustMap, map, merge, Observable, shareReplay, Subject, takeUntil, timer } from "rxjs";
 import {
     AnalystService,
     FleetDTO,
@@ -49,9 +49,11 @@ export class MonitorContainerComponent implements OnInit, OnDestroy {
     constructor(private analystService: AnalystService) {}
 
     ngOnInit(): void {
-        // every MONITOR_REFRESH_MS plus manual refreshes; a failed request keeps the stream (and the last data) alive
+        // every MONITOR_REFRESH_MS plus manual refreshes; a failed request keeps the stream (and the last data) alive.
+        // exhaustMap, not switchMap: a tick while a request is still running is skipped instead of cancelling it, so a
+        // slow server (the progress query can take several seconds under load) still gets its answer shown
         this.progress$ = merge(timer(0, MONITOR_REFRESH_MS), this.refresh$).pipe(
-            switchMap(() =>
+            exhaustMap(() =>
                 this.analystService.getProgress$().pipe(
                     map((progress) => {
                         this.error = null;
@@ -68,7 +70,7 @@ export class MonitorContainerComponent implements OnInit, OnDestroy {
         );
         // the fleet, refreshed with the progress; a server without a fleet answers enabled: false
         this.fleet$ = merge(timer(0, MONITOR_REFRESH_MS), this.refresh$).pipe(
-            switchMap(() => this.analystService.getFleet$().pipe(catchError(() => EMPTY))),
+            exhaustMap(() => this.analystService.getFleet$().pipe(catchError(() => EMPTY))),
             map((fleet) => {
                 if (this.fleetTarget === null && fleet.enabled) this.fleetTarget = fleet.desired ?? 0;
                 return fleet;
@@ -77,7 +79,7 @@ export class MonitorContainerComponent implements OnInit, OnDestroy {
             takeUntil(this.destroy$)
         );
         this.commands$ = merge(timer(0, MONITOR_REFRESH_MS), this.refresh$).pipe(
-            switchMap(() => this.analystService.getNodeCommands$().pipe(catchError(() => EMPTY))),
+            exhaustMap(() => this.analystService.getNodeCommands$().pipe(catchError(() => EMPTY))),
             shareReplay({ bufferSize: 1, refCount: true }),
             takeUntil(this.destroy$)
         );

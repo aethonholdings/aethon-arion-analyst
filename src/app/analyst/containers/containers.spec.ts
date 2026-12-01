@@ -435,7 +435,7 @@ describe("MonitorContainerComponent remote commands and fleet outlook", () => {
         expect(c.autoStopMinutes({ ...fleet, autoStop: { ...fleet.autoStop, stopsAt: null } }, now)).toBeNull();
         expect([null, 45, 155, 927, 3000].map((m) => c.eta(m))).toEqual(["–", "45 min", "2 h 35 min", "15 h", "about 2 days"]);
         // the no-results warning reads the progress' last result and the fleet's instances
-        const progress: any = { generatedAt: now, activity: { lastResultAt: "2026-11-28T11:45:00.000Z" }, outlook: { remainingRuns: 1000, resultsPerInstanceMinute: 10, bestResultsPerMinute: null, bestInstances: null } };
+        const progress: any = { generatedAt: now, activity: { lastResultAt: "2026-11-28T11:45:00.000Z" }, outlook: { remainingRuns: 1000, resultsPerMinute: 20, resultsPerInstanceMinute: 10, bestResultsPerMinute: null, bestInstances: null } };
         const up: any = { ...fleet, max: 8, instances: [{ id: "i-1", phase: "building", launchTime: "2026-11-28T11:30:00.000Z" }], autoStop: { ...fleet.autoStop, noResultStopsAt: "2026-11-28T12:05:00.000Z" } };
         expect(c.noResults(progress, up)).toEqual({ instances: 1, minutes: 15 });
         expect(c.noResultStopMinutes(up, now)).toBe(5);

@@ -21,6 +21,16 @@ describe("Monitor outlook", () => {
         expect(fullFleetEstimate(outlook({ resultsPerInstanceMinute: 100 }), 8)).toEqual({ instances: 8, resultsPerMinute: 720, minutes: 211, capped: true });
     });
 
+    it("is never below the measured rate when replaced instances inflate the instance count", () => {
+        // 9 instances counted in the window (one replaced), fleet maximum 8: 80 x 8 = 640 < 719.7 measured
+        expect(fullFleetEstimate(outlook({ remainingRuns: 128506, resultsPerMinute: 719.7, instances: 9, resultsPerInstanceMinute: 80, bestResultsPerMinute: 719.7, bestInstances: 9 }), 8)).toEqual({
+            instances: 8,
+            resultsPerMinute: 719.7,
+            minutes: 179,
+            capped: false
+        });
+    });
+
     it("has no estimate without a rate, a fleet, or work", () => {
         expect(fullFleetEstimate(outlook({ resultsPerInstanceMinute: null }), 8)).toBeNull();
         expect(fullFleetEstimate(outlook(), undefined)).toBeNull();
