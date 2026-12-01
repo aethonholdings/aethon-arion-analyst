@@ -5,6 +5,9 @@
             <span>{{ p.convergedDesignPoints }} of {{ p.designPoints }} design points converged</span>
             <span>about {{ percent }}% of the step done</span>
             <span class="badge badge-sm" [ngClass]="badge(p.status)">{{ p.status }}</span>
+            <span *ngIf="p.results !== undefined" class="ml-auto tabular-nums">
+                <b>{{ p.results | number }}</b> results in this step<span *ngIf="p.resultsPerMinute > 0"> · +{{ p.resultsPerMinute | number: "1.0-0" }}/min</span>
+            </span>
         </div>
         <progress class="progress w-full" [ngClass]="p.status === 'waiting' ? 'progress-warning' : 'progress-success'" [value]="percent" max="100"></progress>
         <div class="text-xs opacity-70 mt-1">

@@ -21,7 +21,10 @@ export class SimSetOrgConfigViewComponent implements OnChanges {
     @Input() simSetId!: number;
     @Input() modelName: string | undefined;
     /** Estimated progress of the current step: each unconverged design point shows its share done. */
-    @Input() stepProgress: { stepCount: number; points: { convergenceTestId: number; converged: boolean; fraction: number }[] } | null | undefined;
+    @Input() stepProgress:
+        | { stepCount: number; maxOrgConfigs?: number; points: { convergenceTestId: number; converged: boolean; fraction: number; runs?: number; orgConfigs?: number }[] }
+        | null
+        | undefined;
     /** Steps newest first. */
     steps: ShapedStep[] = [];
     percentiles = new Map<number, number | null>();
@@ -78,6 +81,15 @@ export class SimSetOrgConfigViewComponent implements OnChanges {
         if (!this.stepProgress || step.stepCount !== this.stepProgress.stepCount) return null;
         const p = this.stepProgress.points.find((x) => x.convergenceTestId === point.convergenceTestId);
         return p && !p.converged ? Math.round(100 * p.fraction) : null;
+    }
+
+    /** "43,096 results · 108 of 200 org configs" for an unconverged design point of the current step, else null. */
+    pointCounts(step: ShapedStep, point: ShapedDesignPoint): string | null {
+        if (!this.stepProgress || step.stepCount !== this.stepProgress.stepCount) return null;
+        const p = this.stepProgress.points.find((x) => x.convergenceTestId === point.convergenceTestId);
+        if (!p || p.converged || p.runs === undefined) return null;
+        const max = this.stepProgress.maxOrgConfigs ? ` of ${this.stepProgress.maxOrgConfigs.toLocaleString()}` : "";
+        return `${p.runs.toLocaleString()} results · ${(p.orgConfigs ?? 0).toLocaleString()}${max} org configs`;
     }
 
     get performanceName(): string {

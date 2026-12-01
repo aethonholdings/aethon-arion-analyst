@@ -26,6 +26,9 @@ describe("SimSetOrgConfigViewComponent step progress", () => {
         expect(c.pointPercent(step, { convergenceTestId: 10 } as any)).toBe(33);
         expect(c.pointPercent(step, { convergenceTestId: 11 } as any)).toBeNull();
         expect(c.pointPercent(older, { convergenceTestId: 10 } as any)).toBeNull();
+        c.stepProgress = { stepCount: 2, maxOrgConfigs: 200, points: [{ convergenceTestId: 10, converged: false, fraction: 0.58, runs: 43096, orgConfigs: 108 }] };
+        expect(c.pointCounts(step, { convergenceTestId: 10 } as any)).toBe(`${(43096).toLocaleString()} results · 108 of 200 org configs`);
+        expect(c.pointCounts(older, { convergenceTestId: 10 } as any)).toBeNull();
         c.stepProgress = null;
         expect(c.pointPercent(step, { convergenceTestId: 10 } as any)).toBeNull();
     });

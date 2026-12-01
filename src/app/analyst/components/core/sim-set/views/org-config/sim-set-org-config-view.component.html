@@ -71,6 +71,7 @@
                             <ng-container *ngIf="pointPercent(step, point) !== null">
                                 <progress class="progress progress-success w-16 align-middle ml-1" [value]="pointPercent(step, point)" max="100"></progress>
                                 <span class="text-xs opacity-70"> {{ pointPercent(step, point) }}%</span>
+                                <div *ngIf="pointCounts(step, point) as counts" class="text-xs opacity-70 tabular-nums">{{ counts }}</div>
                             </ng-container>
                         </td>
                     </tr>

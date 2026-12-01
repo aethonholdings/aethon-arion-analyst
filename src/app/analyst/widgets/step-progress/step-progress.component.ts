@@ -8,6 +8,7 @@ export interface StepProgressView {
     convergedDesignPoints: number;
     fraction: number;
     remainingRuns: number;
+    results?: number;
     worstCaseRuns: number;
     resultsPerMinute: number;
     etaMinutes: number | null;

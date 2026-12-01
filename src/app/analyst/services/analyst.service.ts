@@ -50,6 +50,9 @@ export interface StepProgressDTO {
     convergedDesignPoints: number;
     fraction: number;
     remainingRuns: number;
+    /** Results counted in the step so far, all design points. */
+    results?: number;
+    maxOrgConfigs?: number;
     worstCaseRuns: number;
     resultsPerMinute: number;
     etaMinutes: number | null;
