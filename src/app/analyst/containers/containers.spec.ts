@@ -150,6 +150,16 @@ describe("SimSetCreateContainerComponent", () => {
         expect(service.createSimSet$).toHaveBeenCalled();
         expect(r.navigate).toHaveBeenCalledWith(["/sim-set", 12]);
     });
+    it("shows it is creating until the server answers", () => {
+        const { c, service } = make();
+        const answer = new Subject<any>();
+        service.createSimSet$.and.returnValue(answer);
+        c.simSet = { modelName: "C1", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
+        c.createSimSet();
+        expect(c.creating).toBeTrue();
+        answer.next({ id: 3 }); answer.complete();
+        expect(c.creating).toBeFalse();
+    });
     it("shows the server's error message when creation fails", () => {
         const { c, service } = make();
         service.createSimSet$.and.returnValue(throwError(() => ({ error: { error: { message: "Invalid optimiser parameters: x" } } })));
@@ -490,6 +500,26 @@ describe("SimSetRangeCreateComponent (spans × layers set)", () => {
         c.create();
         expect(c.errors).toEqual(["1 of 2 SimSets created; these failed:", "Span 3 · Layers 2: boom"]);
         expect(r.navigate).not.toHaveBeenCalled();
+    });
+
+    it("shows progress while creating: how many are done and which one is being created", () => {
+        const { c, service } = make();
+        const pending: Subject<any>[] = [];
+        service.createSimSet$.and.callFake(() => {
+            const s = new Subject<any>();
+            pending.push(s);
+            return s;
+        });
+        c.range = { spansMin: 2, spansMax: 4, layersMin: 2, layersMax: 2 };
+        c.create();
+        expect(c.creating).toBeTrue();
+        expect(c.progress).toEqual({ done: 0, total: 3, current: "Span 2 · Layers 2" });
+        pending[0].next({ id: 1 }); pending[0].complete();
+        expect(c.progress).toEqual({ done: 1, total: 3, current: "Span 3 · Layers 2" });
+        pending[1].next({ id: 2 }); pending[1].complete();
+        pending[2].next({ id: 3 }); pending[2].complete();
+        expect(c.creating).toBeFalse();
+        expect(c.progress).toBeNull();
     });
 
     it("creates nothing for an empty or oversized range", () => {

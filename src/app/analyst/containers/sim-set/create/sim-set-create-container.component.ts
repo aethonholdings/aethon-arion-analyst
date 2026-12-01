@@ -19,6 +19,7 @@ export class SimSetCreateContainerComponent implements OnInit {
     breadcrumbs: Breadcrumb[] = [{ label: "SimSets", route: ["/sim-set"] }, { label: "Create New SimSet" }];
     isCloning: boolean = false;
     errors: string[] = [];
+    creating: boolean = false;
     /** "single": the SimSet form; "range": one SimSet per combination of spans and layers (?tab=range). */
     activeTab: "single" | "range" = "single";
 
@@ -62,10 +63,16 @@ export class SimSetCreateContainerComponent implements OnInit {
         // validate with the same optimiser rules the server applies, before submitting
         this.errors = this.validate();
         if (this.errors.length > 0) return;
+        this.creating = true;
         this.analystService.createSimSet$(this.simSet).subscribe({
-            next: (response) => this.router.navigate(["/sim-set", response.id]),
-            error: (error) =>
-                (this.errors = [error?.error?.error?.message || error?.message || "SimSet creation failed"])
+            next: (response) => {
+                this.creating = false;
+                this.router.navigate(["/sim-set", response.id]);
+            },
+            error: (error) => {
+                this.creating = false;
+                this.errors = [error?.error?.error?.message || error?.message || "SimSet creation failed"];
+            }
         });
     }
 

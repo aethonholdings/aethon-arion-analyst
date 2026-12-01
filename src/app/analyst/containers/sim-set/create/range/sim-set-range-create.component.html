@@ -59,8 +59,17 @@
     </ul>
 </div>
 
+<div *ngIf="progress as p" class="mt-6" role="status">
+    <div class="flex items-center gap-3 text-sm mb-1">
+        <span class="loading loading-spinner loading-sm"></span>
+        <span>Creating {{ p.done + 1 > p.total ? p.total : p.done + 1 }} of {{ p.total }}: {{ p.current }}</span>
+    </div>
+    <progress class="progress progress-success w-full" [value]="p.done" [max]="p.total"></progress>
+</div>
+
 <div class="mt-6 flex justify-end">
     <button class="btn btn-success" [disabled]="creating || creatable.length === 0" (click)="create()">
-        Create {{ creatable.length }} SimSet{{ creatable.length === 1 ? "" : "s" }}
+        <span *ngIf="creating" class="loading loading-spinner loading-sm"></span>
+        {{ creating ? "Creating…" : "Create " + creatable.length + " SimSet" + (creatable.length === 1 ? "" : "s") }}
     </button>
 </div>

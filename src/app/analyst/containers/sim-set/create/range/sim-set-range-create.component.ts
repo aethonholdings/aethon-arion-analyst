@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { Router } from "@angular/router";
 import { SimSetDTO } from "aethon-arion-pipeline";
 import { C1ModelName, C1OptimiserNames } from "aethon-arion-c1";
-import { catchError, concatMap, from, map, of, toArray } from "rxjs";
+import { catchError, concatMap, defer, from, map, of, toArray } from "rxjs";
 import { AnalystService } from "src/app/analyst/services/analyst.service";
 import { ModelService } from "src/app/analyst/services/model.service";
 import { c1GradientAscentDefaultOptimiserParams } from "src/app/analyst/components/models/c1/constants/analyst-c1.constants";
@@ -30,6 +30,8 @@ export class SimSetRangeCreateComponent {
     range: StructureRange = { spansMin: 2, spansMax: 4, layersMin: 2, layersMax: 3 };
     errors: string[] = [];
     creating: boolean = false;
+    /** Progress while creating: SimSets done, the total, and the one being created. */
+    progress: { done: number; total: number; current: string } | null = null;
     readonly maxAgents = MAX_AGENTS;
     readonly locked = ["spans", "layers"];
 
@@ -79,18 +81,27 @@ export class SimSetRangeCreateComponent {
             }
         }
         this.creating = true;
+        this.progress = { done: 0, total: todo.length, current: this.name(todo[0]) };
         from(todo)
             .pipe(
                 concatMap((c) =>
-                    this.analystService.createSimSet$(simSetFor(this.simSet, c.spans, c.layers, this.prefix)).pipe(
+                    defer(() => {
+                        if (this.progress) this.progress.current = this.name(c);
+                        return this.analystService.createSimSet$(simSetFor(this.simSet, c.spans, c.layers, this.prefix));
+                    }).pipe(
                         map(() => null as string | null),
-                        catchError((error) => of(`${this.name(c)}: ${error?.error?.error?.message || error?.message || "creation failed"}`))
+                        catchError((error) => of(`${this.name(c)}: ${error?.error?.error?.message || error?.message || "creation failed"}`)),
+                        map((outcome) => {
+                            if (this.progress) this.progress.done++;
+                            return outcome;
+                        })
                     )
                 ),
                 toArray()
             )
             .subscribe((outcomes) => {
                 this.creating = false;
+                this.progress = null;
                 const failed = outcomes.filter((o): o is string => o !== null);
                 if (failed.length === 0) this.router.navigate(["/sim-set"]);
                 else this.errors = [`${todo.length - failed.length} of ${todo.length} SimSets created; these failed:`, ...failed];
