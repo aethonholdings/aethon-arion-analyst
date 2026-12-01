@@ -15,14 +15,18 @@ import {
     shareReplay,
     switchMap,
     takeUntil,
-    tap
+    tap,
+    timer
 } from "rxjs";
-import { AnalystService } from "src/app/analyst/services/analyst.service";
+import { AnalystService, StepProgressDTO } from "src/app/analyst/services/analyst.service";
 
 import { Views } from "src/app/analyst/constants/analyst.constants";
 import { SpinnerService } from "src/app/root/components/spinner/spinner.service";
 import { Breadcrumb } from "src/app/analyst/widgets/breadcrumbs/breadcrumbs.component";
 import { shapeSimSet, ShapedStep } from "src/app/analyst/functions/sim-set-shape";
+
+/** How often the SimSet page refreshes the current step's progress while the SimSet runs (ms). */
+export const STEP_PROGRESS_MS = 30000;
 
 @Component({
     standalone: false,
@@ -37,6 +41,9 @@ export class SimSetViewContainerComponent implements OnInit, OnDestroy {
     simSetId: number;
     simSetRefresh$!: Observable<SimSetDTO>;
     stepsData$!: Observable<ShapedStep[]>;
+    /** Estimated progress of the current step, every STEP_PROGRESS_MS while the SimSet runs (and once when finished). */
+    stepProgress$!: Observable<StepProgressDTO | null>;
+    private progressLoaded = false;
     experiment = isControlExperiment;
     refreshing: boolean = false;
     views = Views;
@@ -114,6 +121,18 @@ export class SimSetViewContainerComponent implements OnInit, OnDestroy {
                     catchError(() => EMPTY)
                 );
             }),
+            shareReplay({ bufferSize: 1, refCount: true }),
+            takeUntil(this.destroy$)
+        );
+
+        this.stepProgress$ = merge(timer(0, STEP_PROGRESS_MS), this.manualRefresh$).pipe(
+            filter(() => !this.finished || !this.progressLoaded),
+            switchMap(() =>
+                this.analystService.getSimSetStepProgress$(this.simSetId).pipe(
+                    tap(() => (this.progressLoaded = true)),
+                    catchError(() => EMPTY)
+                )
+            ),
             shareReplay({ bufferSize: 1, refCount: true }),
             takeUntil(this.destroy$)
         );

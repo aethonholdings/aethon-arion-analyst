@@ -20,6 +20,8 @@ export class SimSetOrgConfigViewComponent implements OnChanges {
     @Input() stepsData!: ShapedStep[];
     @Input() simSetId!: number;
     @Input() modelName: string | undefined;
+    /** Estimated progress of the current step: each unconverged design point shows its share done. */
+    @Input() stepProgress: { stepCount: number; points: { convergenceTestId: number; converged: boolean; fraction: number }[] } | null | undefined;
     /** Steps newest first. */
     steps: ShapedStep[] = [];
     percentiles = new Map<number, number | null>();
@@ -69,6 +71,13 @@ export class SimSetOrgConfigViewComponent implements OnChanges {
     /** The moved parameter's value, e.g. "1.98e-5 per s"; empty for the centre. */
     pointValue(point: ShapedDesignPoint): string {
         return point.role.kind === "perturbed" ? formatValue(this.modelName, point.role.id, point.role.value) : "";
+    }
+
+    /** Estimated share done (0 to 100) of an unconverged design point of the current step, else null. */
+    pointPercent(step: ShapedStep, point: ShapedDesignPoint): number | null {
+        if (!this.stepProgress || step.stepCount !== this.stepProgress.stepCount) return null;
+        const p = this.stepProgress.points.find((x) => x.convergenceTestId === point.convergenceTestId);
+        return p && !p.converged ? Math.round(100 * p.fraction) : null;
     }
 
     get performanceName(): string {

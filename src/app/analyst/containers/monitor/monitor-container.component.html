@@ -214,10 +214,8 @@
                 <td><a class="link" [routerLink]="['/sim-set', s.id]">{{ s.id }}</a> {{ s.description }}</td>
                 <td><arion-status-indicator [status]="$any(s.state)"></arion-status-indicator> {{ s.state }}</td>
                 <td>
-                    {{ s.steps }}
-                    <a *ngIf="s.currentStepId" class="link opacity-70" [routerLink]="['/optimiser-state', s.currentStepId]">
-                        (current: {{ s.currentStepStatus }}<span *ngIf="s.currentStepPercentComplete !== null">, {{ s.currentStepPercentComplete | number: "1.0-0" }}%</span>)
-                    </a>
+                    <arion-step-progress *ngIf="s.stepProgress; else noStep" [progress]="s.stepProgress" [compact]="true"></arion-step-progress>
+                    <ng-template #noStep>{{ s.steps }}</ng-template>
                 </td>
                 <td>
                     <progress class="progress progress-success w-full" [value]="convergedPercent(s)" max="100"></progress>

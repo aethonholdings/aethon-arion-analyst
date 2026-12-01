@@ -42,6 +42,21 @@ export interface ProgressDTO {
     outlook?: ProgressOutlookDTO;
 }
 
+/** Estimated progress of a SimSet's current step (GET /arion/progress, GET /arion/progress/sim-set/:id). */
+export interface StepProgressDTO {
+    stepCount: number;
+    maxSteps: number | null;
+    designPoints: number;
+    convergedDesignPoints: number;
+    fraction: number;
+    remainingRuns: number;
+    worstCaseRuns: number;
+    resultsPerMinute: number;
+    etaMinutes: number | null;
+    status: "running" | "waiting" | "idle" | "pending" | "completed" | "failed";
+    points: { convergenceTestId: number; converged: boolean; fraction: number; runs: number; expectedRuns: number; orgConfigs: number }[];
+}
+
 export interface ProgressOutlookDTO {
     remainingRuns: number;
     typicalRunsPerSimConfig: number;
@@ -105,6 +120,8 @@ export interface ProgressSimSetDTO {
     failedSimConfigs: number;
     results: number;
     lastResultAt: string | null;
+    /** Estimated progress of the current step. */
+    stepProgress?: StepProgressDTO | null;
 }
 
 /** GET/PUT /arion/fleet: the node fleet (an AWS Auto Scaling group), when the server manages one. */
@@ -284,6 +301,11 @@ export class AnalystService {
     /** The last day's node commands with their delivery counts. */
     getNodeCommands$(): Observable<NodeCommandDTO[]> {
         return this.apiService.request$<NodeCommandDTO[]>("NodeController_commands", {});
+    }
+
+    /** Estimated progress of one SimSet's current step (null before its first step exists). */
+    getSimSetStepProgress$(id: number): Observable<StepProgressDTO | null> {
+        return this.apiService.request$<StepProgressDTO | null>("ProgressController_simSet", { params: { id } });
     }
 
     getProgress$(): Observable<ProgressDTO> {

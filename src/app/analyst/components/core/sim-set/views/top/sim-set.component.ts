@@ -13,6 +13,8 @@ export class SimSetComponent {
     @Input() dataArray!: SimSetDTO[];
     @Input() dataInstance!: SimSetDTO;
     @Input() view!: string;
+    /** Step progress by SimSet id (the index view shows it). */
+    @Input() progress: { [simSetId: number]: any } | null = null;
     @Output() dataArrayChange = new EventEmitter<SimSetDTO[]>();
     @Output() dataInstanceChange = new EventEmitter<SimSetDTO>();
     @Output() selected = new EventEmitter<number>(); // To notify parent of selection

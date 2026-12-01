@@ -2,6 +2,7 @@
     <arion-sim-set-index
         *ngIf="view === views.INDEX"
         [simSets]="dataArray"
+        [progress]="progress"
         (selected)="selected.emit($event)"
         (clone)="clone.emit($event)"
     ></arion-sim-set-index>

@@ -11,6 +11,8 @@ import { AnalystService } from "../../../../../services/analyst.service";
 })
 export class SimSetIndexComponent {
     @Input() simSets: SimSetDTO[] | undefined;
+    /** Step progress by SimSet id; the Progress column is empty for SimSets without it. */
+    @Input() progress: { [simSetId: number]: any } | null = null;
     @Output() selected: EventEmitter<number> = new EventEmitter<number>();
     @Output() clone: EventEmitter<number> = new EventEmitter<number>();
 

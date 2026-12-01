@@ -1,0 +1,18 @@
+<ng-container *ngIf="progress as p">
+    <div *ngIf="!compact" class="w-full" [title]="'At most ' + (p.worstCaseRuns | number) + ' more runs if every unconverged design point reaches the org config and run caps'">
+        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm mb-1">
+            <span class="font-semibold">Step {{ p.stepCount }}<span *ngIf="p.maxSteps" class="font-normal opacity-70"> of at most {{ p.maxSteps | number }}</span></span>
+            <span>{{ p.convergedDesignPoints }} of {{ p.designPoints }} design points converged</span>
+            <span>about {{ percent }}% of the step done</span>
+            <span class="badge badge-sm" [ngClass]="badge(p.status)">{{ p.status }}</span>
+        </div>
+        <progress class="progress w-full" [ngClass]="p.status === 'waiting' ? 'progress-warning' : 'progress-success'" [value]="percent" max="100"></progress>
+        <div class="text-xs opacity-70 mt-1">
+            {{ statusText(p) }}<span *ngIf="p.status === 'running' || p.status === 'waiting'"> · about {{ p.remainingRuns | number }} runs to go on present evidence</span>
+        </div>
+    </div>
+    <div *ngIf="compact" class="min-w-32" [title]="statusText(p)">
+        <div class="text-xs">Step {{ p.stepCount }} · {{ percent }}% <span class="badge badge-xs" [ngClass]="badge(p.status)">{{ p.status }}</span></div>
+        <progress class="progress progress-xs w-full" [ngClass]="p.status === 'waiting' ? 'progress-warning' : 'progress-success'" [value]="percent" max="100"></progress>
+    </div>
+</ng-container>

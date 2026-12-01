@@ -9,6 +9,7 @@
             <th scope="col">Configurator</th>
             <th scope="col">Description</th>
             <th scope="col">State</th>
+            <th scope="col" class="w-48">Progress</th>
             <th scope="col" class="w-24">Actions</th>
         </tr>
     </thead>
@@ -23,6 +24,9 @@
             <td>{{ simSet.description }}</td>
             <td>
                 <arion-status-indicator [status]="simSet.state"></arion-status-indicator>
+            </td>
+            <td>
+                <arion-step-progress *ngIf="progress?.[$any(simSet.id)] as p" [progress]="p" [compact]="true"></arion-step-progress>
             </td>
             <td>
                 <button

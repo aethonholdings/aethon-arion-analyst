@@ -66,7 +66,13 @@
                             {{ point.replicates.length }}<span *ngIf="point.atRunCap > 0" class="text-warning" title="at the run cap, left out of the mean"> ({{ point.atRunCap }} capped)</span>
                         </td>
                         <td class="text-right">{{ point.runs | number }}</td>
-                        <td><arion-status-indicator [status]="point.state"></arion-status-indicator></td>
+                        <td class="whitespace-nowrap">
+                            <arion-status-indicator [status]="point.state"></arion-status-indicator>
+                            <ng-container *ngIf="pointPercent(step, point) !== null">
+                                <progress class="progress progress-success w-16 align-middle ml-1" [value]="pointPercent(step, point)" max="100"></progress>
+                                <span class="text-xs opacity-70"> {{ pointPercent(step, point) }}%</span>
+                            </ng-container>
+                        </td>
                     </tr>
                     <ng-container *ngIf="open.has(point.convergenceTestId)">
                         <tr *ngFor="let r of point.replicates" class="bg-base-200 text-xs" [class.opacity-60]="r.atRunCap">
