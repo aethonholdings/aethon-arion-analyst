@@ -25,6 +25,8 @@ export interface ProgressDTO {
         inFlightRuns: number;
         activeInstances: number;
         averageRunMs?: number | null;
+        /** When the last result was recorded, or null. */
+        lastResultAt?: string | null;
     };
     nodes: {
         id: string;
@@ -38,7 +40,7 @@ export interface ProgressDTO {
     simSets: ProgressSimSetDTO[];
     processes?: ProgressProcessDTO[];
     expectedNodeVersion?: string | null;
-    /** Known outstanding work and fleet sizes that would finish it (node plan step 3.3). */
+    /** The current steps' remaining work and the measured result rate. */
     outlook?: ProgressOutlookDTO;
 }
 
@@ -61,12 +63,17 @@ export interface StepProgressDTO {
 }
 
 export interface ProgressOutlookDTO {
+    /** Estimated runs the current steps still need (later optimiser steps not included). */
     remainingRuns: number;
-    typicalRunsPerSimConfig: number;
-    processesPerInstance: number;
-    averageRunMs: number | null;
+    windowMinutes: number;
+    resultsPerMinute: number;
+    /** Fleet instances that posted results in the window. */
+    instances: number;
+    resultsPerInstanceMinute: number | null;
     minutesAtCurrentRate: number | null;
-    suggestions: { finishMinutes: number; instances: number }[];
+    /** Best results per minute over any window of the last day, and the instances that produced it. */
+    bestResultsPerMinute: number | null;
+    bestInstances: number | null;
 }
 
 /** A remote command for node processes (node plan step 3.1). */
@@ -137,8 +144,17 @@ export interface FleetDTO {
     counts?: { launching: number; building: number; running: number; stopping: number; pending: number };
     instances?: { id: string; type: string; state: string; phase: "launching" | "building" | "running" | "stopping"; availabilityZone?: string; launchTime?: string }[];
     lastError?: string | null;
-    /** Idle auto-stop (node plan step 3.2). */
-    autoStop?: { idleStopMinutes: number; idleSince: string | null; stopsAt: string | null; lastStoppedAt: string | null };
+    /** Auto-stop: after idleStopMinutes without work, or noResultStopMinutes without results while nothing simulates. */
+    autoStop?: {
+        idleStopMinutes: number;
+        idleSince: string | null;
+        stopsAt: string | null;
+        lastStoppedAt: string | null;
+        lastStopReason?: "idle" | "no-results" | null;
+        noResultStopMinutes?: number;
+        lastResultAt?: string | null;
+        noResultStopsAt?: string | null;
+    };
 }
 
 export interface OrgConfigSummaryDTO {

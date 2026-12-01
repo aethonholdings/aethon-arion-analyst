@@ -10,7 +10,41 @@
 <div *ngIf="error" class="alert alert-warning my-4">Progress unavailable: {{ error }}</div>
 
 <ng-container *ngIf="progress$ | async as p">
-    <div class="stats stats-vertical lg:stats-horizontal shadow w-full my-6">
+    <ng-container *ngIf="{ fleet: fleet$ | async } as f">
+        <div *ngIf="noResults(p, f.fleet) as w" class="alert alert-error my-4">
+            <span>
+                {{ w.instances }} instance{{ w.instances === 1 ? "" : "s" }} running, no results
+                {{ w.minutes === null ? "yet" : "for " + w.minutes + " min" }}: check node setup.
+                <ng-container *ngIf="f.fleet && noResultStopMinutes(f.fleet, p.generatedAt) as m"> The fleet stops in {{ m }} min unless results arrive.</ng-container>
+            </span>
+        </div>
+        <div *ngIf="p.outlook as o" class="stats stats-vertical lg:stats-horizontal shadow w-full my-6">
+            <div class="stat">
+                <div class="stat-title">Work left</div>
+                <div class="stat-value">{{ o.remainingRuns | number }}</div>
+                <div class="stat-desc" title="The SimSets' current optimiser steps, as estimated on their pages. Later steps are not known yet.">runs, current steps only</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Rate</div>
+                <div class="stat-value">{{ o.resultsPerMinute | number: "1.0-1" }}<span class="text-base font-normal"> / min</span></div>
+                <div class="stat-desc">{{ o.instances }} instance{{ o.instances === 1 ? "" : "s" }} · last {{ o.windowMinutes }} min</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Time left at this rate</div>
+                <div class="stat-value">{{ o.remainingRuns > 0 ? eta(o.minutesAtCurrentRate) : "done" }}</div>
+                <div class="stat-desc">{{ o.minutesAtCurrentRate === null && o.remainingRuns > 0 ? "no results in the last " + o.windowMinutes + " min" : "work left ÷ rate" }}</div>
+            </div>
+            <div class="stat" *ngIf="fullFleet(p, f.fleet) as ff">
+                <div class="stat-title">With the full fleet ({{ ff.instances }})</div>
+                <div class="stat-value">{{ eta(ff.minutes) }}</div>
+                <div class="stat-desc" [title]="ff.capped ? 'Capped at the best rate seen in the last day with at least as many instances: beyond it the server limits throughput.' : 'The measured rate per instance times ' + ff.instances + '; the server may limit it.'">
+                    about {{ ff.resultsPerMinute | number: "1.0-1" }} / min{{ ff.capped ? ", best seen" : "" }}
+                </div>
+            </div>
+        </div>
+    </ng-container>
+
+    <div class="stats stats-vertical lg:stats-horizontal shadow w-full mb-6">
         <div class="stat">
             <div class="stat-title">Results / min</div>
             <div class="stat-value">{{ p.activity.resultsPerMinute | number: "1.0-1" }}</div>
@@ -31,9 +65,9 @@
             <div class="stat-desc">dispatched, no result yet</div>
         </div>
         <div class="stat">
-            <div class="stat-title">Average run</div>
+            <div class="stat-title">Simulation time</div>
             <div class="stat-value">{{ duration(p.activity.averageRunMs) }}</div>
-            <div class="stat-desc">per run and process</div>
+            <div class="stat-desc">per run, excluding fetch and post</div>
         </div>
         <div class="stat">
             <div class="stat-title">Failed runs</div>
@@ -68,35 +102,14 @@
                 <span *ngIf="scaling" class="loading loading-spinner loading-sm"></span>
             </div>
             <p *ngIf="fleet.autoStop as a" class="text-sm opacity-80 mb-2">
-                <ng-container *ngIf="a.idleStopMinutes > 0; else autoStopOff">
-                    <span *ngIf="autoStopMinutes(fleet, p.generatedAt) as m; else noCountdown" class="text-warning">
-                        No work since {{ ago(a.idleSince, p.generatedAt) }}: the fleet stops in {{ m }} min unless work appears.
-                    </span>
-                    <ng-template #noCountdown>Auto-stop: the fleet stops after {{ a.idleStopMinutes }} min without work.</ng-template>
-                    <span *ngIf="a.lastStoppedAt" class="opacity-70"> Last stopped for idleness {{ ago(a.lastStoppedAt, p.generatedAt) }}.</span>
+                <ng-container *ngIf="a.idleStopMinutes > 0 || (a.noResultStopMinutes ?? 0) > 0; else autoStopOff">
+                    Auto-stop on ·
+                    <span *ngIf="a.idleStopMinutes > 0">{{ a.idleStopMinutes }} min idle</span><span *ngIf="a.idleStopMinutes > 0 && (a.noResultStopMinutes ?? 0) > 0"> / </span><span *ngIf="(a.noResultStopMinutes ?? 0) > 0">{{ a.noResultStopMinutes }} min no results</span>
+                    <span *ngIf="autoStopMinutes(fleet, p.generatedAt) as m" class="text-warning"> · idle: stops in {{ m }} min</span>
+                    <span *ngIf="a.lastStoppedAt" class="opacity-70"> · last stopped {{ ago(a.lastStoppedAt, p.generatedAt) }}{{ a.lastStopReason === "no-results" ? " (no results)" : a.lastStopReason === "idle" ? " (idle)" : "" }}</span>
                 </ng-container>
-                <ng-template #autoStopOff>Auto-stop is off.</ng-template>
+                <ng-template #autoStopOff>Auto-stop off</ng-template>
             </p>
-            <div *ngIf="p.outlook as o" class="text-sm mb-2">
-                <ng-container *ngIf="o.remainingRuns > 0; else noWork">
-                    About {{ o.remainingRuns | number }} runs of known work ({{ o.typicalRunsPerSimConfig }} per sim config typically;
-                    later optimiser steps not included)<span *ngIf="o.minutesAtCurrentRate !== null">, about {{ duration(o.minutesAtCurrentRate * 60000) }} at the current rate</span>.
-                    <ng-container *ngIf="o.suggestions.length > 0">
-                        To finish in:
-                        <span *ngFor="let x of o.suggestions; last as isLast" class="whitespace-nowrap">
-                            {{ finishLabel(x.finishMinutes) }}
-                            <button
-                                class="btn btn-xs btn-ghost"
-                                [disabled]="scaling || x.instances === fleet.desired"
-                                [title]="x.instances > (fleet.max ?? 0) ? 'above the fleet maximum of ' + fleet.max : 'set the fleet to ' + x.instances"
-                                (click)="fleetTarget = x.instances > (fleet.max ?? 0) ? (fleet.max ?? 0) : x.instances"
-                            >{{ x.instances }} instance{{ x.instances === 1 ? "" : "s" }}<span *ngIf="x.instances > (fleet.max ?? 0)" class="text-warning">&nbsp;(max {{ fleet.max }})</span></button><span *ngIf="!isLast">·</span>
-                        </span>
-                        <span class="opacity-60">({{ o.processesPerInstance }} processes per instance)</span>
-                    </ng-container>
-                </ng-container>
-                <ng-template #noWork><span class="opacity-60">No outstanding work.</span></ng-template>
-            </div>
             <div *ngIf="fleet.lastError" class="alert alert-warning text-sm mb-2">Instances are not starting: {{ fleet.lastError }}</div>
             <p *ngIf="fleetMessage" class="text-sm mb-2">{{ fleetMessage }}</p>
             <table *ngIf="(fleet.instances ?? []).length > 0" class="table table-xs max-w-2xl">

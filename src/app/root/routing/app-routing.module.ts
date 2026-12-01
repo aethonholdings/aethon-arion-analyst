@@ -45,7 +45,7 @@ const routes: Routes = [
     },
     { path: "monitor", component: MonitorContainerComponent },
     { path: "experiment/new", component: ExperimentCreateContainerComponent },
-    { path: "", redirectTo: "sim-set", pathMatch: "full" } // Default route
+    { path: "", redirectTo: "monitor", pathMatch: "full" } // Default route: the Monitor
 ];
 
 @NgModule({

@@ -426,14 +426,21 @@ describe("MonitorContainerComponent remote commands and fleet outlook", () => {
         expect(calls.length).toBe(6);
     });
 
-    it("counts down the idle auto-stop and labels finish times", () => {
+    it("counts down the idle auto-stop and formats times to finish", () => {
         const { c } = setup();
         const now = "2026-11-28T12:00:00.000Z";
         const fleet: any = { enabled: true, desired: 2, autoStop: { idleStopMinutes: 15, idleSince: "2026-11-28T11:50:00.000Z", stopsAt: "2026-11-28T12:05:00.000Z", lastStoppedAt: null } };
         expect(c.autoStopMinutes(fleet, now)).toBe(5);
         expect(c.autoStopMinutes({ ...fleet, desired: 0 }, now)).toBeNull();
         expect(c.autoStopMinutes({ ...fleet, autoStop: { ...fleet.autoStop, stopsAt: null } }, now)).toBeNull();
-        expect([30, 60, 120].map((m) => c.finishLabel(m))).toEqual(["30 min", "1 h", "2 h"]);
+        expect([null, 45, 155, 927, 3000].map((m) => c.eta(m))).toEqual(["–", "45 min", "2 h 35 min", "15 h", "about 2 days"]);
+        // the no-results warning reads the progress' last result and the fleet's instances
+        const progress: any = { generatedAt: now, activity: { lastResultAt: "2026-11-28T11:45:00.000Z" }, outlook: { remainingRuns: 1000, resultsPerInstanceMinute: 10, bestResultsPerMinute: null, bestInstances: null } };
+        const up: any = { ...fleet, max: 8, instances: [{ id: "i-1", phase: "building", launchTime: "2026-11-28T11:30:00.000Z" }], autoStop: { ...fleet.autoStop, noResultStopsAt: "2026-11-28T12:05:00.000Z" } };
+        expect(c.noResults(progress, up)).toEqual({ instances: 1, minutes: 15 });
+        expect(c.noResultStopMinutes(up, now)).toBe(5);
+        expect(c.fullFleet(progress, up)).toEqual({ instances: 8, resultsPerMinute: 80, minutes: 13, capped: false });
+        expect(c.fullFleet(progress, null)).toBeNull();
     });
 
     it("finds the command endpoints in the API definition", () => {

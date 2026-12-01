@@ -18,6 +18,7 @@ export interface ProcessGroup {
     processes: ProgressProcessDTO[];
 }
 import { Breadcrumb } from "src/app/analyst/widgets/breadcrumbs/breadcrumbs.component";
+import { FullFleetEstimate, fullFleetEstimate, minutesUntil, noResultsWarning } from "src/app/analyst/functions/outlook";
 
 /** Refresh interval of the monitor (ms). */
 export const MONITOR_REFRESH_MS = 10000;
@@ -119,9 +120,31 @@ export class MonitorContainerComponent implements OnInit, OnDestroy {
         return Math.max(0, Math.ceil((new Date(stopsAt).getTime() - new Date(now).getTime()) / 60000));
     }
 
-    /** "30 min", "1 h", "4 h". */
-    finishLabel(minutes: number): string {
-        return minutes < 60 ? `${minutes} min` : `${minutes / 60} h`;
+    /** Time to finish the current steps with the full fleet (see fullFleetEstimate). */
+    fullFleet(progress: ProgressDTO, fleet: FleetDTO | null): FullFleetEstimate | null {
+        return fleet?.enabled ? fullFleetEstimate(progress.outlook, fleet.max) : null;
+    }
+
+    /** Instances up with no results for 10 minutes or more (see noResultsWarning), or null. */
+    noResults(progress: ProgressDTO, fleet: FleetDTO | null): { instances: number; minutes: number | null } | null {
+        return noResultsWarning(fleet, progress.activity.lastResultAt, progress.generatedAt);
+    }
+
+    /** Minutes until the no-results auto-stop acts, shown only while the no-results warning is up. */
+    noResultStopMinutes(fleet: FleetDTO, now: string): number | null {
+        return minutesUntil(fleet.autoStop?.noResultStopsAt, now);
+    }
+
+    /** "2 h 35 min", "45 min", "about 3 days". */
+    eta(minutes: number | null | undefined): string {
+        if (minutes === null || minutes === undefined) return "–";
+        if (minutes < 60) return `${minutes} min`;
+        if (minutes < 48 * 60) {
+            const h = Math.floor(minutes / 60);
+            const m = Math.round(minutes % 60);
+            return m > 0 && h < 10 ? `${h} h ${m} min` : `${Math.round(minutes / 60)} h`;
+        }
+        return `about ${Math.round(minutes / 1440)} days`;
     }
 
     /** Asks for confirmation, then sets the fleet size; the monitor refreshes with the new size. */
