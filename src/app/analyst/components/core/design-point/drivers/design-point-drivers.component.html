@@ -1,0 +1,123 @@
+<div class="space-y-6">
+    <div class="flex flex-wrap items-end gap-6">
+        <div class="form-control">
+            <label class="label-text font-medium mb-1" for="drivers-outcome">Outcome</label>
+            <select id="drivers-outcome" class="select select-bordered select-sm" [(ngModel)]="outcome" (ngModelChange)="recompute()">
+                <option *ngFor="let o of outcomes" [ngValue]="o.id">{{ o.label }}</option>
+            </select>
+        </div>
+        <p class="text-sm opacity-70 max-w-3xl">
+            {{ outcomeDescription }}.
+            {{ proportion ? "Logistic regression on the org config counts of each design point." : "Least squares weighted by each design point's org configs." }}
+        </p>
+    </div>
+
+    <div class="alert text-sm" role="note">
+        <span>Associations across design points. Design points come from optimiser paths, not a planned experiment, so a parameter's effect is confounded with the SimSet that explored it.</span>
+    </div>
+
+    <div>
+        <h4>Each variable on its own</h4>
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th>Variable</th>
+                    <th class="text-right">Design points</th>
+                    <th class="text-right" [title]="proportion ? 'Change in log-odds per unit (per tenfold change for log variables)' : 'Change in the outcome per unit (per tenfold change for log variables)'">Slope</th>
+                    <th class="text-right">Spearman ρ</th>
+                    <th class="text-right">{{ proportion ? "Pseudo R²" : "R²" }}</th>
+                    <th class="text-right">p</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let r of rows">
+                    <td>{{ r.label }}<span *ngIf="r.transform === 'log10'" class="opacity-50 text-xs"> (log10)</span><span *ngIf="r.transform === 'categorical'" class="opacity-50 text-xs"> (categories)</span></td>
+                    <td class="text-right">{{ r.n }}</td>
+                    <td class="text-right whitespace-nowrap">
+                        <ng-container *ngIf="r.slope as s; else dash">{{ number(s.coefficient) }}<span class="opacity-60"> ± {{ number(s.standardError, 2) }}</span></ng-container>
+                    </td>
+                    <td class="text-right">{{ number(r.rho, 2) }}</td>
+                    <td class="text-right">
+                        <span *ngIf="r.r2 !== null" class="inline-flex items-center gap-2 justify-end">
+                            <progress class="progress progress-primary w-16" [value]="r.r2 * 100" max="100"></progress>{{ number(r.r2, 2) }}
+                        </span>
+                        <span *ngIf="r.r2 === null">–</span>
+                    </td>
+                    <td class="text-right" [class.font-semibold]="significant(r.pValue)">{{ pValue(r.pValue) }}</td>
+                    <td class="text-xs opacity-70">{{ r.note }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div>
+        <h4>All chosen variables together</h4>
+        <div class="flex flex-wrap gap-2 my-2">
+            <label *ngFor="let r of regressors" class="label cursor-pointer gap-2 border rounded-lg px-2 py-1">
+                <input type="checkbox" class="checkbox checkbox-xs" [checked]="isSelected(r.id)" (change)="toggle(r.id)" />
+                <span class="label-text text-sm">{{ r.label }}</span>
+            </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-sm mb-3">
+            <span class="opacity-70">Interaction:</span>
+            <select class="select select-bordered select-xs" [(ngModel)]="interactionA" (ngModelChange)="recompute()" aria-label="First variable of the interaction">
+                <option value="">none</option>
+                <option *ngFor="let r of numericRegressors" [value]="r.id">{{ r.label }}</option>
+            </select>
+            ×
+            <select class="select select-bordered select-xs" [(ngModel)]="interactionB" (ngModelChange)="recompute()" aria-label="Second variable of the interaction">
+                <option value="">none</option>
+                <option *ngFor="let r of numericRegressors" [value]="r.id">{{ r.label }}</option>
+            </select>
+        </div>
+
+        <ng-container *ngIf="model as m">
+            <div *ngFor="let w of m.warnings" class="alert alert-warning text-sm mb-2" role="alert">{{ w }}</div>
+            <ng-container *ngIf="m.fit as fit">
+                <p class="text-sm mb-2">
+                    {{ m.design.points.length }} design points · {{ orgConfigTotal | number }} org configs ·
+                    {{ proportion ? "pseudo R² " + number(fit.r2, 2) : "R² " + number(fit.r2, 2) + " (adjusted " + number(fit.linear?.adjR2 ?? null, 2) + ")" }} ·
+                    model p {{ pValue(fit.pValue) }}
+                    <span *ngIf="m.design.excludedPoints > 0" class="opacity-70"> · {{ m.design.excludedPoints }} design point{{ m.design.excludedPoints === 1 ? "" : "s" }} left out (no value, e.g. a gain of 0 on a log scale)</span>
+                </p>
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Term</th>
+                            <th class="text-right">{{ proportion ? "Log-odds" : "Coefficient" }}</th>
+                            <th class="text-right">95% interval</th>
+                            <th class="text-right">p</th>
+                            <th class="text-right" title="Variance inflation factor: how much the other variables explain this one (above 10: collinear)">VIF</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let t of fit.terms; index as i">
+                            <td [class.opacity-60]="i === 0">{{ t.name }}</td>
+                            <td class="text-right">{{ number(t.coefficient) }}</td>
+                            <td class="text-right whitespace-nowrap opacity-80">{{ number(t.lower) }} to {{ number(t.upper) }}</td>
+                            <td class="text-right" [class.font-semibold]="significant(t.pValue)">{{ pValue(t.pValue) }}</td>
+                            <td class="text-right" [class.text-warning]="i > 0 && (vifOf(i - 1) ?? 0) > maxVif">{{ i === 0 ? "" : number(vifOf(i - 1), 2) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </ng-container>
+            <ul *ngIf="m.design.dropped.length > 0" class="text-sm opacity-70 mt-2 list-disc ml-5">
+                <li *ngFor="let d of m.design.dropped">{{ d.label }} left out: {{ d.reason }}</li>
+            </ul>
+        </ng-container>
+    </div>
+
+    <div>
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+            <h4 class="mr-2">{{ outcomeLabel }} by</h4>
+            <select class="select select-bordered select-sm" [(ngModel)]="scatterX" (ngModelChange)="buildScatter()" aria-label="Variable on the horizontal axis">
+                <option *ngFor="let r of numericRegressors" [value]="r.id">{{ r.label }}</option>
+            </select>
+            <span class="text-xs opacity-60">one dot per design point, sized by its org configs; click to open it</span>
+        </div>
+        <arion-scatter-chart [points]="scatter" [xLabel]="scatterXLabel" [yLabel]="outcomeLabel" [yPercent]="true" (pointClick)="designPointClick.emit($event)"></arion-scatter-chart>
+    </div>
+</div>
+
+<ng-template #dash><span>–</span></ng-template>

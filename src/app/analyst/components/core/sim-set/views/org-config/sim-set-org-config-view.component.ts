@@ -100,6 +100,10 @@ export class SimSetOrgConfigViewComponent implements OnChanges {
         this.router.navigate(["/optimiser-state", id]);
     }
 
+    navigateToDesignPoint(id: number) {
+        this.router.navigate(["/design-point", id]);
+    }
+
     navigateToOrgConfig(id: number) {
         this.router.navigate(["/org-config", id], { queryParams: { simSetId: this.simSetId } });
     }

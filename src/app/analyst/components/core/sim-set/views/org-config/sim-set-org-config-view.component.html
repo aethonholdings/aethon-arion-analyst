@@ -43,6 +43,7 @@
                         <td [class.font-semibold]="point.role.kind === 'reference'">
                             <span class="opacity-50 mr-1">{{ open.has(point.convergenceTestId) ? "▾" : "▸" }}</span>{{ pointLabel(point) }}
                             <span class="font-mono opacity-50 ml-1" [title]="point.hash ?? ''">{{ point.hash ? point.hash.slice(0, 8) : "" }}</span>
+                            <a class="link link-hover text-xs ml-2" title="Open this design point" (click)="$event.stopPropagation(); navigateToDesignPoint(point.convergenceTestId)">design point {{ point.convergenceTestId }}</a>
                         </td>
                         <td class="whitespace-nowrap">{{ pointValue(point) }}</td>
                         <td class="text-right whitespace-nowrap">

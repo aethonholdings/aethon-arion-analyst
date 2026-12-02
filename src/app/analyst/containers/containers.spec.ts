@@ -5,7 +5,7 @@ import { OptimiserStateViewContainerComponent } from "./optimiser-state/view/opt
 import { OrgConfigIndexContainerComponent } from "./org-config/index/org-config-index-container.component";
 import { SimSetCreateContainerComponent } from "./sim-set/create/sim-set-create-container.component";
 import { OptimiserStateViewComponent } from "../components/core/optimiser-state/view/optimiser-state-view.component";
-import { C1 } from "aethon-arion-c1";
+import { C1, C1Presentation } from "aethon-arion-c1";
 import { ExperimentCreateContainerComponent } from "./experiment/experiment-create-container.component";
 import { ControlExperimentResultComponent } from "./experiment/control-experiment-result.component";
 import { MonitorContainerComponent, MONITOR_REFRESH_MS } from "./monitor/monitor-container.component";
@@ -14,6 +14,9 @@ import { discardPeriodicTasks, fakeAsync, tick } from "@angular/core/testing";
 import { c1GradientAscentDefaultOptimiserParams } from "../components/models/c1/constants/analyst-c1.constants";
 import { SimSetGainsCreateComponent } from "./sim-set/create/gains/sim-set-gains-create.component";
 import { pinFixture } from "../functions/gains-pin.spec";
+import { DesignPointDriversComponent } from "../components/core/design-point/drivers/design-point-drivers.component";
+import { DesignPointIndexContainerComponent } from "./design-point/index/design-point-index-container.component";
+import { designPoint } from "../functions/design-points.spec";
 
 const route = (id = "5") => ({ snapshot: { paramMap: { get: () => id }, queryParamMap: { get: () => null } } }) as any;
 const spinner = () => jasmine.createSpyObj("SpinnerService", ["show", "hide"]);
@@ -589,5 +592,46 @@ describe("SimSetGainsCreateComponent (optimise gains on one org config)", () => 
         expect(c.pin?.reason).toContain("per-replicate");
         c.create();
         expect(service.createSimSet$).not.toHaveBeenCalled();
+    });
+});
+
+describe("DesignPointDriversComponent", () => {
+    it("starts from the default model, refits on changes and groups the scatter by agents", () => {
+        const c = new DesignPointDriversComponent();
+        c.regressors = C1Presentation.regressors as any;
+        c.points = Array.from({ length: 60 }, (_, i) => designPoint(i + 1, { agentCount: i % 2 ? 7 : 21 }));
+        c.ngOnChanges();
+        expect(c.selected).not.toContain("agents");
+        expect(c.selected).not.toContain("gains.judgment");
+        expect(c.selected).toContain("judgmentIncentiveRatio");
+        expect(c.model?.fit).toBeTruthy();
+        expect(c.rows.length).toBe(c.regressors.length);
+        expect(new Set(c.scatter.map((p) => p.group))).toEqual(new Set(["7 agents", "21 agents"]));
+        c.toggle("judgmentIncentiveRatio");
+        expect(c.model?.design.columns.some((x) => x.name === "judgmentIncentiveRatio")).toBeFalse();
+        c.outcome = "meanShare";
+        c.recompute();
+        expect(c.proportion).toBeFalse();
+        expect(c.pValue(0.0004)).toBe("< 0.001");
+        expect(c.percent(0.302)).toBe("30.2%");
+    });
+});
+
+describe("DesignPointIndexContainerComponent", () => {
+    it("loads the design points, filters by org configs and SimSet, and sorts", () => {
+        const service: any = { getDesignPoints$: () => of({ failingBelow: 0.1, workingAbove: 0.8, designPoints: [designPoint(1, { orgConfigs: 5 }), designPoint(2, { simSetId: 9 }), designPoint(3)] }) };
+        const c = new DesignPointIndexContainerComponent(service, router());
+        c.ngOnInit();
+        expect(c.all.length).toBe(3);
+        expect(c.shown.map((p) => p.id)).toEqual([2, 3]); // design point 1 has 5 org configs
+        expect(c.simSets.map((s) => s.id)).toContain(9);
+        c.simSetId = 9;
+        c.applyFilter();
+        expect(c.shown.map((p) => p.id)).toEqual([2]);
+        c.simSetId = null;
+        c.minOrgConfigs = 1;
+        c.applyFilter();
+        c.sortBy("id");
+        expect(c.shown.map((p) => p.id)).toEqual([3, 2, 1]);
     });
 });

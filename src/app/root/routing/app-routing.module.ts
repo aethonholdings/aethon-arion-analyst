@@ -10,6 +10,8 @@ import { OrgConfigViewContainerComponent } from "src/app/analyst/containers/org-
 import { OrgConfigIndexContainerComponent } from "src/app/analyst/containers/org-config/index/org-config-index-container.component";
 import { ExperimentCreateContainerComponent } from "src/app/analyst/containers/experiment/experiment-create-container.component";
 import { MonitorContainerComponent } from "src/app/analyst/containers/monitor/monitor-container.component";
+import { DesignPointIndexContainerComponent } from "src/app/analyst/containers/design-point/index/design-point-index-container.component";
+import { DesignPointViewContainerComponent } from "src/app/analyst/containers/design-point/view/design-point-view-container.component";
 import { SimSetOrgConfigContainerComponent } from "src/app/analyst/containers/sim-set/org-config/sim-set-org-config-container.component";
 
 const routes: Routes = [
@@ -41,6 +43,13 @@ const routes: Routes = [
         children: [
             { path: ":id", component: OrgConfigViewContainerComponent },
             { path: "", component: OrgConfigIndexContainerComponent }
+        ]
+    },
+    {
+        path: "design-point",
+        children: [
+            { path: ":id", component: DesignPointViewContainerComponent },
+            { path: "", component: DesignPointIndexContainerComponent }
         ]
     },
     { path: "monitor", component: MonitorContainerComponent },

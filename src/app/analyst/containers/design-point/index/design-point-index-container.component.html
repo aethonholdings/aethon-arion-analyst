@@ -1,0 +1,87 @@
+<arion-breadcrumbs [breadcrumbs]="breadcrumbs"></arion-breadcrumbs>
+<div class="flex justify-between items-baseline">
+    <h2>Design points</h2>
+    <button class="btn btn-sm btn-ghost" [disabled]="shown.length === 0" (click)="downloadCsv()">Download CSV</button>
+</div>
+<p class="text-sm opacity-70 max-w-4xl">
+    A design point is one set of parameters run to convergence: several org configs (random draws of the organisation)
+    simulated repeatedly. Outcomes are shares of the performance ceiling, the most an org config of that size could earn,
+    so that organisations of different sizes compare.
+</p>
+
+<div *ngIf="loading" class="flex items-center gap-3 my-6 opacity-70"><span class="loading loading-spinner loading-sm"></span> Loading design points…</div>
+<div *ngIf="error" class="alert alert-error my-4" role="alert">{{ error }}</div>
+
+<ng-container *ngIf="!loading && !error">
+    <div class="flex flex-wrap items-end gap-6 my-4">
+        <div class="form-control">
+            <label class="label-text font-medium mb-1" for="dp-min">Org configs at least</label>
+            <input id="dp-min" class="input input-bordered input-sm w-24" type="number" min="1" step="1" [(ngModel)]="minOrgConfigs" (ngModelChange)="applyFilter()" />
+        </div>
+        <div class="form-control">
+            <label class="label-text font-medium mb-1" for="dp-simset">SimSet</label>
+            <select id="dp-simset" class="select select-bordered select-sm" [(ngModel)]="simSetId" (ngModelChange)="applyFilter()">
+                <option [ngValue]="null">All</option>
+                <option *ngFor="let s of simSets" [ngValue]="s.id">{{ s.id }} · {{ s.description }}</option>
+            </select>
+        </div>
+        <p class="text-sm opacity-70">{{ shown.length }} of {{ all.length }} design points</p>
+    </div>
+
+    <div class="divider">Drivers of performance</div>
+    <div class="card bg-base-100 shadow-sm mb-8">
+        <div class="card-body">
+            <arion-design-point-drivers
+                [points]="shown"
+                [regressors]="regressors"
+                [failingBelow]="failingBelow"
+                [workingAbove]="workingAbove"
+                (designPointClick)="openDesignPoint($event)"
+            ></arion-design-point-drivers>
+        </div>
+    </div>
+
+    <div class="divider">Design points</div>
+    <div class="overflow-x-auto">
+        <table class="table table-xs">
+            <thead>
+                <tr>
+                    <th class="cursor-pointer" (click)="sortBy('id')">Design point{{ sortMark("id") }}</th>
+                    <th>SimSets (steps)</th>
+                    <th class="text-right cursor-pointer" (click)="sortBy('agentCount')">Agents{{ sortMark("agentCount") }}</th>
+                    <th class="text-right">Span × layers</th>
+                    <th class="text-right">Influence gain</th>
+                    <th class="text-right">Judgment gain</th>
+                    <th class="text-right">Incentive gain</th>
+                    <th class="text-right cursor-pointer" (click)="sortBy('ratio')">Judgment ÷ incentive{{ sortMark("ratio") }}</th>
+                    <th>Judgment matrix</th>
+                    <th class="text-right cursor-pointer" (click)="sortBy('orgConfigs')">Org configs{{ sortMark("orgConfigs") }}</th>
+                    <th class="text-right cursor-pointer" (click)="sortBy('meanShare')">Mean share{{ sortMark("meanShare") }}</th>
+                    <th class="text-right cursor-pointer" (click)="sortBy('failingShare')">Failing{{ sortMark("failingShare") }}</th>
+                    <th class="text-right cursor-pointer" (click)="sortBy('workingShare')">Working{{ sortMark("workingShare") }}</th>
+                    <th>Converged</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngFor="let p of shown" class="clickable-row" (click)="openDesignPoint(p.id)">
+                    <td><a class="link" [routerLink]="['/design-point', p.id]" (click)="$event.stopPropagation()">{{ p.id }}</a></td>
+                    <td class="whitespace-nowrap">
+                        <span *ngFor="let s of p.simSets; last as isLast"><a class="link" [routerLink]="['/sim-set', s.id]" (click)="$event.stopPropagation()" [title]="s.description">{{ s.id }}</a> ({{ s.steps.length === 1 ? s.steps[0].stepCount : s.steps[0].stepCount + "–" + s.steps[s.steps.length - 1].stepCount }})<span *ngIf="!isLast">, </span></span>
+                    </td>
+                    <td class="text-right">{{ p.agentCount }}</td>
+                    <td class="text-right">{{ p.configuratorParams?.spans }} × {{ p.configuratorParams?.layers }}</td>
+                    <td class="text-right font-mono">{{ scientific(p.configuratorParams?.gains?.influence) }}</td>
+                    <td class="text-right font-mono">{{ scientific(p.configuratorParams?.gains?.judgment) }}</td>
+                    <td class="text-right font-mono">{{ scientific(p.configuratorParams?.gains?.incentive) }}</td>
+                    <td class="text-right">{{ ratio(p) | number: "1.2-2" }}</td>
+                    <td>{{ p.configuratorParams?.matrixInit?.judgment }}</td>
+                    <td class="text-right">{{ p.orgConfigs }}</td>
+                    <td class="text-right">{{ percent(p.meanShare) }}</td>
+                    <td class="text-right" [class.text-error]="(p.failingShare ?? 0) >= 0.05">{{ percent(p.failingShare) }}</td>
+                    <td class="text-right">{{ percent(p.workingShare) }}</td>
+                    <td>{{ p.converged ? "yes" : "no" }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</ng-container>

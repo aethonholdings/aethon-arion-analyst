@@ -180,6 +180,51 @@ export interface MatrixPinDTO {
     } | null;
 }
 
+/** A design point (convergence test): one parameter set under one set of simulation parameters (GET /design-point). */
+export interface DesignPointDTO {
+    id: number;
+    state: string;
+    converged: boolean;
+    modelName: string;
+    configuratorName: string;
+    hash: string;
+    configuratorParams: any;
+    simConfigParams: { id: number; days: number; randomStreamType: string };
+    agentCount: number;
+    orgConfigs: number;
+    runs: number;
+    meanPerformance: number | null;
+    sdPerformance: number | null;
+    ceiling: number | null;
+    meanShare: number | null;
+    sdShare: number | null;
+    failingShare: number | null;
+    workingShare: number | null;
+    simSets: { id: number; description: string; steps: { stepCount: number; optimiserStateId: number }[] }[];
+}
+
+export interface DesignPointIndexDTO {
+    failingBelow: number;
+    workingAbove: number;
+    designPoints: DesignPointDTO[];
+}
+
+export interface DesignPointViewDTO extends DesignPointDTO {
+    failingBelow: number;
+    workingAbove: number;
+    orgConfigList: {
+        orgConfigId: number;
+        simConfigId: number;
+        replicate: number | null;
+        runCount: number;
+        avgPerformance: number | null;
+        stdDevPerformance: number | null;
+        share: number | null;
+        state: string;
+        converged: boolean;
+    }[];
+}
+
 export interface OrgConfigSummaryDTO {
     agentCount: number;
     orgConfigCount: number;
@@ -357,6 +402,16 @@ export class AnalystService {
     /** The seed and settings to optimise the gains of one org config on its own matrices (see MatrixPinDTO). */
     getOrgConfigMatrixPin$(id: number): Observable<MatrixPinDTO> {
         return this.apiService.request$<MatrixPinDTO>("OrgConfigController_matrixPin", { params: { id } });
+    }
+
+    /** Every design point of a model with its outcomes (GET /design-point). */
+    getDesignPoints$(model?: string): Observable<DesignPointIndexDTO> {
+        return this.apiService.request$<DesignPointIndexDTO>("DesignPointController_index", model ? { query: { model } as any } : {});
+    }
+
+    /** One design point with its org configs (GET /design-point/:id). */
+    getDesignPoint$(id: number): Observable<DesignPointViewDTO> {
+        return this.apiService.request$<DesignPointViewDTO>("DesignPointController_view", { params: { id } });
     }
 
     getRunningOrgConfigs$(): Observable<OrgConfigDTO[]> {

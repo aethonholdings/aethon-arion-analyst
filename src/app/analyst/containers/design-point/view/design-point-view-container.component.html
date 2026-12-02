@@ -1,0 +1,79 @@
+<arion-breadcrumbs [breadcrumbs]="breadcrumbs"></arion-breadcrumbs>
+<div *ngIf="error" class="alert alert-error my-4" role="alert">{{ error }}</div>
+<ng-container *ngIf="point as p">
+    <h2>Design point {{ p.id }}</h2>
+    <p class="text-sm opacity-70">
+        {{ p.modelName }} · {{ p.agentCount }} agents · {{ p.simConfigParams.days }} days ({{ p.simConfigParams.randomStreamType }} streams) ·
+        <span class="font-mono" [title]="p.hash">{{ p.hash.slice(0, 8) }}</span> · {{ p.converged ? "converged" : p.state }}
+    </p>
+
+    <div class="stats stats-vertical lg:stats-horizontal shadow w-full my-6">
+        <div class="stat">
+            <div class="stat-title">Mean share of ceiling</div>
+            <div class="stat-value">{{ percent(p.meanShare) }}</div>
+            <div class="stat-desc">{{ performanceLabel }} {{ p.meanPerformance | number: "1.0-0" }} of {{ p.ceiling | number: "1.0-0" }}</div>
+        </div>
+        <div class="stat">
+            <div class="stat-title">Failing</div>
+            <div class="stat-value" [class.text-error]="(p.failingShare ?? 0) >= 0.05">{{ percent(p.failingShare) }}</div>
+            <div class="stat-desc">org configs below {{ p.failingBelow * 100 }}% of the ceiling</div>
+        </div>
+        <div class="stat">
+            <div class="stat-title">Working</div>
+            <div class="stat-value">{{ percent(p.workingShare) }}</div>
+            <div class="stat-desc">above {{ p.workingAbove * 100 }}% of the ceiling</div>
+        </div>
+        <div class="stat">
+            <div class="stat-title">Spread between org configs</div>
+            <div class="stat-value">{{ percent(p.sdShare) }}</div>
+            <div class="stat-desc">standard deviation, share of the ceiling</div>
+        </div>
+        <div class="stat">
+            <div class="stat-title">Org configs</div>
+            <div class="stat-value">{{ p.orgConfigs }}</div>
+            <div class="stat-desc">{{ p.runs | number }} runs</div>
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-8">
+        <div>
+            <div class="divider">Org configs by share of the ceiling</div>
+            <div class="h-64"><arion-histogram [data]="shares" [binCount]="20" xLabel="Share of ceiling (%)"></arion-histogram></div>
+        </div>
+        <div>
+            <div class="divider">Parameters</div>
+            <table class="table table-xs">
+                <ng-container *ngFor="let g of groups">
+                    <tr><th colspan="2" class="bg-base-200">{{ g.group }}</th></tr>
+                    <tr *ngFor="let x of g.parameters"><td [title]="x.description ?? ''">{{ x.label }}</td><td class="font-mono text-right">{{ x.value }}</td></tr>
+                </ng-container>
+            </table>
+            <div class="divider">Used by</div>
+            <ul class="text-sm list-disc ml-5">
+                <li *ngFor="let s of p.simSets">
+                    <a class="link" [routerLink]="['/sim-set', s.id]">SimSet {{ s.id }}</a> {{ s.description }}: step
+                    <span *ngFor="let step of s.steps; last as isLast"><a class="link" [routerLink]="['/optimiser-state', step.optimiserStateId]">{{ step.stepCount }}</a><span *ngIf="!isLast">, </span></span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="divider">Org configs, best first</div>
+    <table class="table table-xs">
+        <thead>
+            <tr><th class="text-right">#</th><th>Org config</th><th>Sim config</th><th class="text-right">Replicate</th><th class="text-right">Runs</th><th class="text-right">{{ performanceLabel }}</th><th class="text-right">Share of ceiling</th><th>State</th></tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let o of p.orgConfigList; index as i" [class.opacity-60]="o.share !== null && o.share < p.failingBelow">
+                <td class="text-right">{{ i + 1 }}</td>
+                <td><a class="link" [routerLink]="['/org-config', o.orgConfigId]">{{ o.orgConfigId }}</a></td>
+                <td><a class="link" [routerLink]="['/sim-config', o.simConfigId]" [queryParams]="{ orgConfigId: o.orgConfigId }">{{ o.simConfigId }}</a></td>
+                <td class="text-right">{{ o.replicate ?? "–" }}</td>
+                <td class="text-right">{{ o.runCount }}</td>
+                <td class="text-right">{{ o.avgPerformance === null ? "–" : (o.avgPerformance | number: "1.0-0") }}</td>
+                <td class="text-right">{{ percent(o.share) }}</td>
+                <td>{{ o.state }}</td>
+            </tr>
+        </tbody>
+    </table>
+</ng-container>

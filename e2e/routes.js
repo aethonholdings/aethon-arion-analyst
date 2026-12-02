@@ -12,6 +12,8 @@ module.exports = [
     { path: "/optimiser-state/2", text: ["Optimiser State 2"], tabs: ["Org configs", "OrgConfig Exploration"] },
     { path: "/sim-config/1", text: ["SimConfig 1", "Control experiment", "Optimise gains"], tabs: ["Org config 1", "Results"] },
     { path: "/result/46", text: ["Result 46", "Operating profit"], tabs: ["SimConfig", "OrgConfig"] },
+    { path: "/design-point", text: ["Design points", "Drivers of performance", "Each variable on its own", "Judgment ÷ incentive gain", "All chosen variables together", "Log-odds", "VIF", "Failing share by", "Download CSV"] },
+    { path: "/design-point/78", text: ["Design point 78", "Mean share of ceiling", "63.0%", "30.2%", "Org configs by share of the ceiling", "Span of control", "SimSet 12", "Org configs, best first"] },
     { path: "/org-config", text: ["Summary - All org configs", "Avg Performance/ agent"] },
     { path: "/org-config/1", text: ["OrgConfig 1", "Agent set tensors", "Optimise gains"], tabs: ["SimConfigs"] },
     { path: "/sim-set/2", text: ["Experiment", "Effect of the step (test − control)", "-34.88", "excludes 0", "control better 8", "lowers performance by 34.88", "Run again with more org configs", "Effect of the board's control step", "Org configs per group"] },
