@@ -7,6 +7,7 @@ import { ExperimentCreateContainerComponent } from "./experiment/experiment-crea
 import { ControlExperimentResultComponent } from "./experiment/control-experiment-result.component";
 import { SimSetSummaryComponent } from "./sim-set/summary/sim-set-summary.component";
 import { SimSetRangeCreateComponent } from "./sim-set/create/range/sim-set-range-create.component";
+import { SimSetGainsCreateComponent } from "./sim-set/create/gains/sim-set-gains-create.component";
 import { ModelsModule } from "../components/models/models.module";
 import { SimSetIndexContainerComponent } from "./sim-set/index/sim-set-index-container.component";
 import { AnalystComponentModule } from "../components/analyst-component.module";
@@ -36,7 +37,8 @@ import { SimSetOrgConfigContainerComponent } from './sim-set/org-config/sim-set-
         ExperimentCreateContainerComponent,
         ControlExperimentResultComponent,
         SimSetSummaryComponent,
-        SimSetRangeCreateComponent
+        SimSetRangeCreateComponent,
+        SimSetGainsCreateComponent
     ],
     imports: [CommonModule, FormsModule, RouterModule, WidgetsModule, AnalystComponentModule, ResultModule, ModelsModule],
     exports: [SimSetIndexContainerComponent, SimSetViewContainerComponent, ResultViewContainerComponent]

@@ -22,6 +22,8 @@ export class SimSetCreateContainerComponent implements OnInit {
     creating: boolean = false;
     /** "single": the SimSet form; "range": one SimSet per combination of spans and layers (?tab=range). */
     activeTab: "single" | "range" = "single";
+    /** ?pinOrgConfig=<id>: the form that optimises only the gains of that org config, on its own matrices. */
+    pinOrgConfigId: number | null = null;
 
     constructor(
         private analystService: AnalystService,
@@ -32,6 +34,12 @@ export class SimSetCreateContainerComponent implements OnInit {
 
     ngOnInit() {
         const cloneId = this.activatedRoute.snapshot.queryParamMap.get("cloneId");
+        const pin = this.activatedRoute.snapshot.queryParamMap.get("pinOrgConfig");
+        if (pin && Number.isInteger(Number(pin))) {
+            this.pinOrgConfigId = Number(pin);
+            this.breadcrumbs = [{ label: "SimSets", route: ["/sim-set"] }, { label: `Gains of org config ${pin}` }];
+            return;
+        }
         if (!cloneId && this.activatedRoute.snapshot.queryParamMap.get("tab") === "range") this.activeTab = "range";
 
         if (cloneId) {

@@ -75,7 +75,10 @@
                         [definition]="domainDefinitions[param.id]"
                         [readonly]="false"
                     ></arion-domain>
-                    <span *ngIf="lockedParameters.includes(param.id)" class="badge badge-info">{{ lockedLabel }}</span>
+                    <ng-container *ngIf="lockedParameters.includes(param.id)">
+                        <span *ngIf="lockedValues[param.id] !== undefined" class="font-mono text-sm mr-2">{{ lockedValues[param.id] }}</span>
+                        <span class="badge badge-info">{{ lockedLabel }}</span>
+                    </ng-container>
                 </div>
             </div>
         </div>

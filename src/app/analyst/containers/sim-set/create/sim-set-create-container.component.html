@@ -2,6 +2,9 @@
 
 <h1>Create New SimSet</h1>
 
+<arion-sim-set-gains-create *ngIf="pinOrgConfigId !== null" [orgConfigId]="pinOrgConfigId"></arion-sim-set-gains-create>
+
+<ng-container *ngIf="pinOrgConfigId === null">
 <div *ngIf="!isCloning" role="tablist" class="tabs tabs-bordered mt-4">
     <button role="tab" class="tab" [class.tab-active]="activeTab === 'single'" (click)="selectTab('single')">Single SimSet</button>
     <button role="tab" class="tab" [class.tab-active]="activeTab === 'range'" (click)="selectTab('range')">Spans × layers set</button>
@@ -32,3 +35,4 @@
 </div>
 
 <arion-sim-set-range-create *ngIf="activeTab === 'range'"></arion-sim-set-range-create>
+</ng-container>

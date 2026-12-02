@@ -157,6 +157,29 @@ export interface FleetDTO {
     };
 }
 
+/**
+ * GET /org-config/:id/matrix-pin: the seed that regenerates an org config's random matrices, its configurator
+ * parameters with that seed set (matrixSeed), and the SimSet it came from; pinnable false with a reason otherwise.
+ */
+export interface MatrixPinDTO {
+    orgConfigId: number;
+    pinnable: boolean;
+    reason: string | null;
+    agentCount: number;
+    replicate: number | null;
+    matrixSeed: number | null;
+    modelName: string;
+    configuratorName: string;
+    configuratorParams: any;
+    source: {
+        simSetId: number;
+        description: string;
+        optimiserName: string;
+        optimiserParams: any;
+        simConfigParams: { id: number; days: number; randomStreamType: string };
+    } | null;
+}
+
 export interface OrgConfigSummaryDTO {
     agentCount: number;
     orgConfigCount: number;
@@ -329,6 +352,11 @@ export class AnalystService {
 
     getProgress$(): Observable<ProgressDTO> {
         return this.apiService.request$<ProgressDTO>("ProgressController_index", {});
+    }
+
+    /** The seed and settings to optimise the gains of one org config on its own matrices (see MatrixPinDTO). */
+    getOrgConfigMatrixPin$(id: number): Observable<MatrixPinDTO> {
+        return this.apiService.request$<MatrixPinDTO>("OrgConfigController_matrixPin", { params: { id } });
     }
 
     getRunningOrgConfigs$(): Observable<OrgConfigDTO[]> {

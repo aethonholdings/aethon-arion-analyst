@@ -19,6 +19,8 @@ export class C1GradientAscentOptimiserParamsComponent implements OnInit {
     @Input() lockedParameters: string[] = [];
     /** Text shown in place of a locked parameter's editor. */
     @Input() lockedLabel: string = "set elsewhere";
+    /** Values shown beside locked parameters (id -> value), when they are fixed rather than set elsewhere. */
+    @Input() lockedValues: { [id: string]: string } = {};
 
     domainDefinitions: { [key: string]: DomainDefinition } = {};
 

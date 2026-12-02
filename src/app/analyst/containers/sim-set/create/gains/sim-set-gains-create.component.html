@@ -1,0 +1,55 @@
+<div class="card bg-base-100 shadow-sm mt-6">
+    <div class="card-body space-y-6">
+        <div>
+            <h3>Optimise gains on org config {{ orgConfigId }}'s matrices</h3>
+            <p class="text-sm opacity-70">
+                A gradient ascent SimSet that changes only the influence, judgment and incentive gains. The random matrices
+                stay those of this org config, scaled by the gains, and every other setting is fixed at its value: each
+                design point runs this one organisation.
+            </p>
+        </div>
+
+        <div *ngIf="loading" class="flex items-center gap-3 opacity-70"><span class="loading loading-spinner loading-sm"></span> Loading org config {{ orgConfigId }}…</div>
+        <div *ngIf="loadError" class="alert alert-error" role="alert">{{ loadError }}</div>
+
+        <ng-container *ngIf="pin as p">
+            <div *ngIf="!p.pinnable" class="alert alert-warning" role="alert">
+                Org config {{ p.orgConfigId }}'s matrices cannot be fixed: {{ p.reason }}
+            </div>
+
+            <ng-container *ngIf="simSet as s">
+                <div class="alert alert-info text-sm" role="status">
+                    <span>
+                        Matrices fixed to org config {{ p.orgConfigId }} ({{ p.agentCount }} agents<span *ngIf="p.replicate !== null">, replicate {{ p.replicate }}</span><span *ngIf="p.source">
+                        of SimSet {{ p.source.simSetId }} "{{ p.source.description }}"</span>), seed {{ p.matrixSeed }}. Simulation parameters as in that SimSet ({{ p.source?.simConfigParams?.days }} day{{ p.source?.simConfigParams?.days === 1 ? "" : "s" }}).
+                    </span>
+                </div>
+
+                <div class="form-control max-w-xl">
+                    <label class="label-text font-medium mb-1" for="gains-description">Name</label>
+                    <input id="gains-description" class="input input-bordered input-sm" type="text" name="description" [(ngModel)]="s.description" />
+                </div>
+
+                <arion-c1-gradient-ascent-optimiser-params
+                    [(gradientAscentParameters)]="$any(s).optimiserParams"
+                    [lockedParameters]="locked"
+                    [lockedValues]="lockedValues"
+                    lockedLabel="fixed to this org config"
+                ></arion-c1-gradient-ascent-optimiser-params>
+            </ng-container>
+        </ng-container>
+    </div>
+</div>
+
+<div *ngIf="errors.length > 0" class="alert alert-error mt-6" role="alert">
+    <ul>
+        <li *ngFor="let error of errors">{{ error }}</li>
+    </ul>
+</div>
+
+<div *ngIf="simSet" class="mt-6 flex justify-end">
+    <button class="btn btn-success" [disabled]="creating" (click)="create()">
+        <span *ngIf="creating" class="loading loading-spinner loading-sm"></span>
+        {{ creating ? "Creating…" : "Create SimSet" }}
+    </button>
+</div>

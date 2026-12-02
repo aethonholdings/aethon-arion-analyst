@@ -12,6 +12,8 @@ import { MonitorContainerComponent, MONITOR_REFRESH_MS } from "./monitor/monitor
 import { SimConfigViewContainerComponent } from "./sim-config/view/sim-config-view-container.component";
 import { discardPeriodicTasks, fakeAsync, tick } from "@angular/core/testing";
 import { c1GradientAscentDefaultOptimiserParams } from "../components/models/c1/constants/analyst-c1.constants";
+import { SimSetGainsCreateComponent } from "./sim-set/create/gains/sim-set-gains-create.component";
+import { pinFixture } from "../functions/gains-pin.spec";
 
 const route = (id = "5") => ({ snapshot: { paramMap: { get: () => id }, queryParamMap: { get: () => null } } }) as any;
 const spinner = () => jasmine.createSpyObj("SpinnerService", ["show", "hide"]);
@@ -554,5 +556,38 @@ describe("SimSetCreateContainerComponent tabs", () => {
         const c = new SimSetCreateContainerComponent(service, router(), withQuery({ tab: "range", cloneId: "2" }), { getModels: () => [C1] } as any);
         c.ngOnInit();
         expect(c.activeTab).toBe("single");
+    });
+});
+
+describe("SimSetGainsCreateComponent (optimise gains on one org config)", () => {
+    const make = (pin: any) => {
+        const service: any = jasmine.createSpyObj("AnalystService", ["getOrgConfigMatrixPin$", "createSimSet$"]);
+        service.getOrgConfigMatrixPin$.and.returnValue(of(pin));
+        service.createSimSet$.and.returnValue(of({ id: 77 }));
+        const r = router();
+        const c = new SimSetGainsCreateComponent(service, r, { getModels: () => [C1] } as any);
+        c.orgConfigId = pin.orgConfigId;
+        c.ngOnChanges();
+        return { c, service, r };
+    };
+
+    it("loads the org config's pin, locks every setting but the gains, and creates the SimSet", () => {
+        const { c, service, r } = make(pinFixture());
+        expect(service.getOrgConfigMatrixPin$).toHaveBeenCalledWith(6223);
+        expect(c.locked).toContain("spans");
+        expect(c.locked).not.toContain("gains.judgment");
+        expect(c.lockedValues["layers"]).toBe("3");
+        c.create();
+        expect(c.errors).toEqual([]);
+        expect(service.createSimSet$.calls.mostRecent().args[0].optimiserParams.init.config.matrixSeed).toBe(987654321);
+        expect(r.navigate).toHaveBeenCalledWith(["/sim-set", 77]);
+    });
+
+    it("shows why an org config cannot be pinned and offers nothing to create", () => {
+        const { c, service } = make(pinFixture({ pinnable: false, reason: "made before per-replicate seeding", matrixSeed: null }));
+        expect(c.simSet).toBeNull();
+        expect(c.pin?.reason).toContain("per-replicate");
+        c.create();
+        expect(service.createSimSet$).not.toHaveBeenCalled();
     });
 });
