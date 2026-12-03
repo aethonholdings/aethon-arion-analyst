@@ -42,6 +42,8 @@ export interface ProgressDTO {
     expectedNodeVersion?: string | null;
     /** The current steps' remaining work and the measured result rate. */
     outlook?: ProgressOutlookDTO;
+    /** The main server's disk (the database stops when it fills, and with it every node). */
+    disk?: { freeBytes: number; totalBytes: number; warnBelowBytes: number } | null;
 }
 
 /** Estimated progress of a SimSet's current step (GET /arion/progress, GET /arion/progress/sim-set/:id). */

@@ -137,6 +137,17 @@ export class MonitorContainerComponent implements OnInit, OnDestroy {
         return minutesUntil(fleet.autoStop?.noResultStopsAt, now);
     }
 
+    /** True when the server's free disk is below its warning level. */
+    diskLow(progress: ProgressDTO): boolean {
+        return !!progress.disk && progress.disk.freeBytes < progress.disk.warnBelowBytes;
+    }
+
+    /** Bytes as "9.4 GB" or "850 MB". */
+    bytes(n: number | null | undefined): string {
+        if (n === null || n === undefined) return "–";
+        return n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`;
+    }
+
     /** "2 h 35 min", "45 min", "about 3 days". */
     eta(minutes: number | null | undefined): string {
         if (minutes === null || minutes === undefined) return "–";

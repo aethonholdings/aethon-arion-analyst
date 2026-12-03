@@ -14,6 +14,9 @@
 </ng-template>
 
 <ng-container *ngIf="progress$ | async as p; else loadingProgress">
+    <div *ngIf="diskLow(p)" class="alert alert-error my-4" role="alert">
+        <span>Main server disk nearly full: {{ bytes(p.disk?.freeBytes) }} free of {{ bytes(p.disk?.totalBytes) }}. When it fills, the database stops and with it every node.</span>
+    </div>
     <ng-container *ngIf="{ fleet: fleet$ | async } as f">
         <div *ngIf="noResults(p, f.fleet) as w" class="alert alert-error my-4">
             <span>
@@ -72,6 +75,11 @@
             <div class="stat-title">Simulation time</div>
             <div class="stat-value">{{ duration(p.activity.averageRunMs) }}</div>
             <div class="stat-desc">per run, excluding fetch and post</div>
+        </div>
+        <div class="stat" *ngIf="p.disk as d">
+            <div class="stat-title">Server disk free</div>
+            <div class="stat-value" [class.text-error]="diskLow(p)">{{ bytes(d.freeBytes) }}</div>
+            <div class="stat-desc">of {{ bytes(d.totalBytes) }}</div>
         </div>
         <div class="stat">
             <div class="stat-title">Failed runs</div>

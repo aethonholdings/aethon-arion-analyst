@@ -446,6 +446,11 @@ describe("MonitorContainerComponent remote commands and fleet outlook", () => {
         expect(c.noResultStopMinutes(up, now)).toBe(5);
         expect(c.fullFleet(progress, up)).toEqual({ instances: 8, resultsPerMinute: 80, minutes: 13, capped: false });
         expect(c.fullFleet(progress, null)).toBeNull();
+        // the server's disk: a warning below its level
+        expect(c.diskLow({ ...progress, disk: { freeBytes: 1.5 * 1024 ** 3, totalBytes: 19 * 1024 ** 3, warnBelowBytes: 2 * 1024 ** 3 } })).toBeTrue();
+        expect(c.diskLow({ ...progress, disk: { freeBytes: 9.4 * 1024 ** 3, totalBytes: 19 * 1024 ** 3, warnBelowBytes: 2 * 1024 ** 3 } })).toBeFalse();
+        expect(c.diskLow({ ...progress, disk: null })).toBeFalse();
+        expect([c.bytes(9.4 * 1024 ** 3), c.bytes(850 * 1024 ** 2), c.bytes(null)]).toEqual(["9.4 GB", "850 MB", "–"]);
     });
 
     it("finds the command endpoints in the API definition", () => {
