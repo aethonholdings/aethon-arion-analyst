@@ -1,1 +1,1 @@
-<arion-c1-plant *ngIf="modelName === modelNames.C1" [plantDTO]="orgConfig.plant"></arion-c1-plant>
+<ng-container *arionModelView="modelViews(orgConfig.configuratorParams.modelName).plant; inputs: { plantDTO: orgConfig.plant }"></ng-container>

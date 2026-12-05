@@ -1,37 +1,24 @@
 import { Injectable } from "@angular/core";
 import { AgentSetReportData } from "../types/analyst.types";
-import { C1, C1ModelName } from "aethon-arion-c1";
 import { Model, OrgConfigDTO } from "aethon-arion-pipeline";
+import { MODELS, modelFor } from "../functions/models";
 
 @Injectable({
     providedIn: "root"
 })
 export class ModelService {
-    private _models: Model[] = [C1 as unknown as Model];
-
-    constructor() {}
-
     getModels(): Model[] {
-        return this._models;
+        return MODELS;
     }
 
+    /** The agent set's tensors, with the model's plant and reporting variable names and the gains when it has them. */
     getAgentSetReportData(orgConfig: OrgConfigDTO): AgentSetReportData {
         const agentSetReportData: AgentSetReportData = {} as AgentSetReportData;
         agentSetReportData.agentSetTensorsDTO = orgConfig.agentSet;
-        switch (orgConfig.configuratorParams.modelName) {
-            case C1ModelName: {
-                const index = C1.index;
-                if (index.plant?.variableNames && index.reporting?.variableNames) {
-                    agentSetReportData.gains = orgConfig.configuratorParams.data.gains;
-                    agentSetReportData.variableNames = {
-                        plant: index.plant.variableNames,
-                        reporting: index.reporting.variableNames
-                    };
-                } else {
-                    throw new Error("Incomplete C1 model index");
-                }
-                break;
-            }
+        const index = (modelFor(orgConfig.configuratorParams.modelName) as any)?.index;
+        if (index?.plant?.variableNames && index?.reporting?.variableNames) {
+            agentSetReportData.gains = orgConfig.configuratorParams.data?.gains;
+            agentSetReportData.variableNames = { plant: index.plant.variableNames, reporting: index.reporting.variableNames };
         }
         return agentSetReportData;
     }

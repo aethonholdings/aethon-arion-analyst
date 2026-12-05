@@ -1,6 +1,6 @@
 import { Subject, of, throwError } from "rxjs";
 import { SimSetViewContainerComponent } from "./sim-set/view/sim-set-view-container.component";
-import { SimSetRangeCreateComponent } from "./sim-set/create/range/sim-set-range-create.component";
+import { C1StructureRangeComponent } from "../components/models/c1/components/c1-structure-range/c1-structure-range.component";
 import { OptimiserStateViewContainerComponent } from "./optimiser-state/view/optimiser-state-view-container.component";
 import { OrgConfigIndexContainerComponent } from "./org-config/index/org-config-index-container.component";
 import { SimSetCreateContainerComponent } from "./sim-set/create/sim-set-create-container.component";
@@ -13,7 +13,8 @@ import { SimConfigViewContainerComponent } from "./sim-config/view/sim-config-vi
 import { discardPeriodicTasks, fakeAsync, tick } from "@angular/core/testing";
 import { c1GradientAscentDefaultOptimiserParams } from "../components/models/c1/constants/analyst-c1.constants";
 import { SimSetGainsCreateComponent } from "./sim-set/create/gains/sim-set-gains-create.component";
-import { pinFixture } from "../functions/gains-pin.spec";
+import { pinFixture } from "../functions/draw-pin.spec";
+import { SimSetGridCreateContainerComponent } from "./sim-set/grid/sim-set-grid-create-container.component";
 import { DesignPointDriversComponent } from "../components/core/design-point/drivers/design-point-drivers.component";
 import { DesignPointIndexContainerComponent } from "./design-point/index/design-point-index-container.component";
 import { designPoint } from "../functions/design-points.spec";
@@ -254,25 +255,39 @@ describe("ExperimentCreateContainerComponent", () => {
         return new ExperimentCreateContainerComponent(route, router(), service, spinner());
     };
 
-    it("pre-fills from an org config, keeps unshown settings and leaves the control step to the experiment", () => {
-        const c = create({ orgConfig: "7" }, { getOrgConfig$: () => of(orgConfig) });
+    const field = (c: ExperimentCreateContainerComponent, id: string) => c.fields.find((f) => f.id === id)!;
+
+    it("pre-fills from an org config with the model's presented settings, keeps unshown ones and leaves the intervention's to the arms", () => {
+        const c = create({ orgConfig: "7" }, { getOrgConfig$: () => of({ ...orgConfig, configuratorParams: { modelName: "C1", ...orgConfig.configuratorParams } }) });
         c.ngOnInit();
         expect(c.source).toBe("OrgConfig 7");
+        expect(c.modelName).toBe("C1");
         expect(c.form!.days).toBe(5);
         expect(c.form!.orgConfigs).toBe(100);
-        c.form!.gains.influence = 0.00001;
-        c.form!.matrixInit.influence = "purposeful";
+        expect(c.form!.intervention).toBe("board.controlStep");
+        expect(c.interventions.map((i) => i.id)).toEqual(["board.controlStep"]);
+        expect(c.fields.some((f) => f.id === "board.controlStep")).toBeFalse(); // set by the intervention in each arm
+        expect(field(c, "graph").kind).toBe("select");
+        expect(field(c, "spans").kind).toBe("integer");
+        field(c, "gains.influence").value = 0.00001;
+        field(c, "matrixInit.influence").value = "purposeful";
         const config = c.config();
         expect(config.gains).toEqual({ influence: 0.00001, judgment: 0.00004, incentive: 0.00009 });
         expect(config.matrixInit.influence).toBe("purposeful");
         expect(config.hybridNoise).toBe(0.5);
-        expect(config.board).toBeUndefined();
         expect(c.problems()).toEqual([]);
+    });
+
+    it("refuses a model without interventions", () => {
+        const c = create({ orgConfig: "7" }, { getOrgConfig$: () => of({ ...orgConfig, configuratorParams: { modelName: "Other", ...orgConfig.configuratorParams } }) });
+        c.ngOnInit();
+        expect(c.form).toBeNull();
+        expect(c.error).toContain("declares no interventions");
     });
 
     it("submits a control experiment SimSet and reports invalid input", () => {
         let body: any = null;
-        const service: any = { getOrgConfig$: () => of(orgConfig), createSimSet$: (b: any) => { body = b; return of({ id: 42 }); } };
+        const service: any = { getOrgConfig$: () => of({ ...orgConfig, configuratorParams: { modelName: "C1", ...orgConfig.configuratorParams } }), createSimSet$: (b: any) => { body = b; return of({ id: 42 }); } };
         const c = create({ orgConfig: "7" }, service);
         c.ngOnInit();
         c.form!.orgConfigs = 1;
@@ -281,17 +296,21 @@ describe("ExperimentCreateContainerComponent", () => {
         expect(body).toBeNull(); // not submitted while invalid
         c.form!.orgConfigs = 200;
         c.submit();
-        expect(body.optimiserName).toBe("C1ControlExperimentOptimiser");
+        expect(body.modelName).toBe("C1");
+        expect(body.optimiserName).toBe("PairedExperimentOptimiser");
         expect(body.optimiserParams.orgConfigs).toBe(200);
+        expect(body.optimiserParams.intervention).toBe("board.controlStep");
         expect(body.simConfigParams).toEqual({ days: 5, randomStreamType: "random" });
     });
 
     it("doubles the org configs when re-running an earlier experiment", () => {
-        const simSet = { id: 3, description: "exp", simConfigParams: { days: 2 }, optimiserParams: { orgConfigs: 60, config: orgConfig.configuratorParams.data } };
+        // an experiment made before the generic one: C1's control experiment, its intervention fixed by the optimiser
+        const simSet = { id: 3, modelName: "C1", optimiserName: "C1ControlExperimentOptimiser", description: "exp", simConfigParams: { days: 2 }, optimiserParams: { orgConfigs: 60, config: orgConfig.configuratorParams.data } };
         const c = create({ simSet: "3" }, { getSimSetSummary$: () => of(simSet) });
         c.ngOnInit();
         expect(c.source).toBe("SimSet 3");
         expect(c.form!.orgConfigs).toBe(120);
+        expect(c.form!.intervention).toBe("board.controlStep");
     });
 });
 
@@ -479,12 +498,12 @@ describe("SimConfigViewContainerComponent org config tab", () => {
     });
 });
 
-describe("SimSetRangeCreateComponent (spans × layers set)", () => {
+describe("C1StructureRangeComponent (spans × layers set)", () => {
     const make = () => {
         const service: any = jasmine.createSpyObj("AnalystService", ["createSimSet$"]);
         service.createSimSet$.and.returnValue(of({ id: 1 }));
         const r = router();
-        const c = new SimSetRangeCreateComponent(service, r, { getModels: () => [C1] } as any);
+        const c = new C1StructureRangeComponent(service, r, { getModels: () => [C1] } as any);
         return { c, service, r };
     };
 
@@ -567,10 +586,10 @@ describe("SimSetCreateContainerComponent tabs", () => {
     });
 });
 
-describe("SimSetGainsCreateComponent (optimise gains on one org config)", () => {
+describe("SimSetGainsCreateComponent (optimise on one org config's fixed draws)", () => {
     const make = (pin: any) => {
-        const service: any = jasmine.createSpyObj("AnalystService", ["getOrgConfigMatrixPin$", "createSimSet$"]);
-        service.getOrgConfigMatrixPin$.and.returnValue(of(pin));
+        const service: any = jasmine.createSpyObj("AnalystService", ["getOrgConfigDrawPin$", "createSimSet$"]);
+        service.getOrgConfigDrawPin$.and.returnValue(of(pin));
         service.createSimSet$.and.returnValue(of({ id: 77 }));
         const r = router();
         const c = new SimSetGainsCreateComponent(service, r, { getModels: () => [C1] } as any);
@@ -579,15 +598,16 @@ describe("SimSetGainsCreateComponent (optimise gains on one org config)", () => 
         return { c, service, r };
     };
 
-    it("loads the org config's pin, locks every setting but the gains, and creates the SimSet", () => {
+    it("loads the org config's pin, locks every setting but the rescaling parameters, and creates the SimSet", () => {
         const { c, service, r } = make(pinFixture());
-        expect(service.getOrgConfigMatrixPin$).toHaveBeenCalledWith(6223);
+        expect(service.getOrgConfigDrawPin$).toHaveBeenCalledWith(6223);
+        expect(c.rescalingLabels()).toBe("Influence gain, Judgment gain and Incentive gain");
         expect(c.locked).toContain("spans");
         expect(c.locked).not.toContain("gains.judgment");
         expect(c.lockedValues["layers"]).toBe("3");
         c.create();
         expect(c.errors).toEqual([]);
-        expect(service.createSimSet$.calls.mostRecent().args[0].optimiserParams.init.config.matrixSeed).toBe(987654321);
+        expect(service.createSimSet$.calls.mostRecent().args[0].optimiserParams.init.config.drawSeed).toBe(987654321);
         expect(r.navigate).toHaveBeenCalledWith(["/sim-set", 77]);
     });
 
@@ -625,7 +645,7 @@ describe("DesignPointDriversComponent", () => {
 describe("DesignPointIndexContainerComponent", () => {
     it("loads the design points, filters by org configs and SimSet, and sorts", () => {
         const service: any = { getDesignPoints$: () => of({ failingBelow: 0.1, workingAbove: 0.8, designPoints: [designPoint(1, { orgConfigs: 5 }), designPoint(2, { simSetId: 9 }), designPoint(3)] }) };
-        const c = new DesignPointIndexContainerComponent(service, router());
+        const c = new DesignPointIndexContainerComponent(service, router(), route());
         c.ngOnInit();
         expect(c.all.length).toBe(3);
         expect(c.shown.map((p) => p.id)).toEqual([2, 3]); // design point 1 has 5 org configs

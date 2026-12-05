@@ -1,1 +1,1 @@
-<arion-c1-configurator-params *ngIf="configuratorParamsDTO.modelName === modelNames.C1" [configuratorParamsDTO]="configuratorParamsDTO"></arion-c1-configurator-params>
+<ng-container *arionModelView="modelViews(configuratorParamsDTO.modelName).configuratorParams; inputs: { configuratorParamsDTO: configuratorParamsDTO }"></ng-container>

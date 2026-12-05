@@ -1,5 +1,5 @@
 import { agentCount, combinations, currentStructure, MAX_AGENTS, nameFor, simSetFor, supportsStructureRange } from "./structure-range";
-import { c1GradientAscentDefaultOptimiserParams } from "../components/models/c1/constants/analyst-c1.constants";
+import { c1GradientAscentDefaultOptimiserParams } from "../constants/analyst-c1.constants";
 
 describe("Spans and layers range", () => {
     const base: any = { modelName: "C1", description: "Base", optimiserParams: c1GradientAscentDefaultOptimiserParams(), simConfigParams: { days: 100 } };

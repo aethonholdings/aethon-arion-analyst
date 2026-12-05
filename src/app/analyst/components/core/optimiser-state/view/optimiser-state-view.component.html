@@ -33,10 +33,7 @@
 
     <div class="content-block">
         <div *ngIf="activeTab === 'gradient-table'">
-            <arion-c1-optimiser-state
-                *ngIf="optimiserState.modelName === c1ModelName"
-                [optimiserState]="optimiserState"
-            ></arion-c1-optimiser-state>
+            <ng-container *arionModelView="modelViews(optimiserState.modelName).optimiserState; inputs: { optimiserState: optimiserState }"></ng-container>
         </div>
         <div *ngIf="activeTab === 'org-configs'">
             <arion-org-config-table
@@ -47,7 +44,6 @@
         </div>
         <div *ngIf="activeTab === 'orgconfig-exploration'">
             <arion-optimiser-state-orgconfig-view
-                *ngIf="optimiserState.modelName === c1ModelName"
                 [optimiserState]="optimiserState"
             ></arion-optimiser-state-orgconfig-view>
         </div>

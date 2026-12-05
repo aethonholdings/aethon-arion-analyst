@@ -1,1 +1,1 @@
-<arion-c1-result *ngIf="modelName === modelNames.C1" [resultDTO]="result"></arion-c1-result>
+<ng-container *arionModelView="modelViews(modelName).result; inputs: { resultDTO: result }"></ng-container>

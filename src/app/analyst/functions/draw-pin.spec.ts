@@ -1,5 +1,5 @@
 import { C1 } from "aethon-arion-c1";
-import { fixedValues, gainsSimSetFor, PINNED_INCENTIVE_MAX } from "./gains-pin";
+import { DEFAULT_ITERATIONS, drawPinSimSetFor, drawPinSimSetName, fixedValues } from "./draw-pin";
 import { c1GradientAscentDefaultOptimiserParams } from "../components/models/c1/constants/analyst-c1.constants";
 
 export const pinFixture = (over: any = {}): any => {
@@ -12,7 +12,9 @@ export const pinFixture = (over: any = {}): any => {
         reason: null,
         agentCount: 21,
         replicate: 163,
+        drawSeed: 987654321,
         matrixSeed: 987654321,
+        rescalingParameters: ["gains.influence", "gains.judgment", "gains.incentive"],
         modelName: "C1",
         configuratorName: "C1BaseConfigurator",
         configuratorParams: {
@@ -27,7 +29,7 @@ export const pinFixture = (over: any = {}): any => {
             influenceSigns: "attractive",
             actionStateProbability: 0.85,
             influenceNormalisation: "edge",
-            matrixSeed: 987654321
+            drawSeed: 987654321
         },
         source: {
             simSetId: 12,
@@ -40,9 +42,9 @@ export const pinFixture = (over: any = {}): any => {
     };
 };
 
-describe("Gains SimSet on one org config's matrices", () => {
-    it("optimises only the gains, starting from the org config with its matrixSeed, everything else fixed at its values", () => {
-        const s: any = gainsSimSetFor(pinFixture());
+describe("SimSet on one org config's fixed draws", () => {
+    it("optimises only the gains, starting from the org config with its drawSeed, everything else fixed at its values", () => {
+        const s: any = drawPinSimSetFor(pinFixture());
         expect(s.description).toBe("Gains · org config 6223");
         expect(s.optimiserName).toBe("C1GradientAscentOptimiser");
         expect(s.simConfigParams).toEqual({ id: 1, days: 100, randomStreamType: "random" });
@@ -50,37 +52,50 @@ describe("Gains SimSet on one org config's matrices", () => {
         expect(s.optimiserParams.iterations.learningRate).toBe(0.002); // from the source SimSet
         const older = pinFixture();
         delete older.source.optimiserParams.iterations.maxStepFraction;
-        expect((gainsSimSetFor(older) as any).optimiserParams.iterations.maxStepFraction).toBe(c1GradientAscentDefaultOptimiserParams().iterations.maxStepFraction);
+        expect((drawPinSimSetFor(older) as any).optimiserParams.iterations.maxStepFraction).toBe(c1GradientAscentDefaultOptimiserParams().iterations.maxStepFraction);
         const space = new Map<string, any>(s.optimiserParams.parameterSpace.map((p: any) => [p.id, p.domain]));
         expect([...space].filter(([, d]) => d.optimise).map(([id]) => id)).toEqual(["gains.influence", "gains.judgment", "gains.incentive"]);
         expect(space.get("spans")).toEqual({ type: "discrete", optimise: false, default: 4 });
         expect(space.get("layers")).toEqual({ type: "discrete", optimise: false, default: 3 });
         expect(space.get("matrixInit.judgment")).toEqual({ type: "categorical", optimise: false, default: "random" });
         expect(space.get("matrixInit.influence")).toEqual({ type: "categorical", optimise: false, default: "purposeful" });
-        // judgment may fall to 0; incentive from the source range, raised to PINNED_INCENTIVE_MAX
+        // the source range widened to the model's presented range: judgment may fall to 0, incentive spans 1e-6 to 1e-3
         expect(space.get("gains.judgment").min).toBe(0);
-        expect(space.get("gains.incentive")).toEqual({ type: "continuous", optimise: true, min: 0.000002, max: PINNED_INCENTIVE_MAX, derivativeStepSize: 0.000001 });
+        expect(space.get("gains.incentive")).toEqual({ type: "continuous", optimise: true, min: 0.000001, max: 0.001, derivativeStepSize: 0.000001 });
         expect(fixedValues(s)["spans"]).toBe("4");
         // the C1 optimiser accepts it and gives every design point the one org's matrices
         expect(C1.getOptimiser("C1GradientAscentOptimiser").validateParameters(s.optimiserParams)).toEqual([]);
         const state: any = C1.getOptimiser("C1GradientAscentOptimiser").initialise(s.optimiserParams, s);
         for (const dp of state.optimiserData.dataPoints) {
             expect(dp.data.inputs.multipleOrgConfigs).toBe(false);
-            expect(dp.data.inputs.data.matrixSeed).toBe(987654321);
+            expect(dp.data.inputs.data.drawSeed).toBe(987654321);
         }
     });
 
     it("widens a gain range to contain the org config's value, and refuses an org config that cannot be pinned", () => {
         const pin = pinFixture();
         pin.configuratorParams.gains.influence = 0.0002;
-        const s: any = gainsSimSetFor(pin);
+        const s: any = drawPinSimSetFor(pin);
         expect(s.optimiserParams.parameterSpace.find((p: any) => p.id === "gains.influence").domain.max).toBe(0.0002);
-        expect(() => gainsSimSetFor(pinFixture({ pinnable: false, reason: "made before per-replicate seeding" }))).toThrowError(/per-replicate seeding/);
+        expect(() => drawPinSimSetFor(pinFixture({ pinnable: false, reason: "made before per-replicate seeding" }))).toThrowError(/per-replicate seeding/);
     });
 
     it("uses the default iterations and ranges when the source was not a gradient ascent", () => {
-        const s: any = gainsSimSetFor(pinFixture({ source: { ...pinFixture().source, optimiserName: "C1ControlExperimentOptimiser", optimiserParams: {} } }));
-        expect(s.optimiserParams.iterations).toEqual(c1GradientAscentDefaultOptimiserParams().iterations);
+        const s: any = drawPinSimSetFor(pinFixture({ source: { ...pinFixture().source, optimiserName: "C1ControlExperimentOptimiser", optimiserParams: {} } }));
+        expect(s.optimiserParams.iterations).toEqual(DEFAULT_ITERATIONS);
+        expect(s.optimiserName).toBe("C1GradientAscentOptimiser"); // the model's gradient ascent
         expect(s.optimiserParams.parameterSpace.find((p: any) => p.id === "gains.incentive").domain.min).toBe(0.000001);
+        // only the rescaling parameters, the rest from the defined starting configuration
+        expect(s.optimiserParams.parameterSpace.map((p: any) => p.id)).toEqual(["gains.influence", "gains.judgment", "gains.incentive"]);
+        expect(C1.getOptimiser("C1GradientAscentOptimiser").validateParameters(s.optimiserParams)).toEqual([]);
+    });
+
+    it("takes the rescaling parameters from the model's configurator when the server does not send them, and names the SimSet by them", () => {
+        const pin = pinFixture();
+        delete pin.rescalingParameters;
+        const s: any = drawPinSimSetFor(pin);
+        expect(s.optimiserParams.parameterSpace.filter((p: any) => p.domain.optimise).map((p: any) => p.id)).toEqual(["gains.influence", "gains.judgment", "gains.incentive"]);
+        expect(drawPinSimSetName(5, ["gains.a", "gains.b"])).toBe("Gains · org config 5");
+        expect(drawPinSimSetName(5, ["a", "b.c"])).toBe("Rescaling · org config 5");
     });
 });

@@ -1,6 +1,6 @@
 import { Component, Input, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { ResultDTO } from "aethon-arion-pipeline";
-import { ModelNames } from "src/app/analyst/constants/analyst.constants";
+import { modelViews } from "src/app/analyst/components/models/model-views";
 
 @Component({
     standalone: false,
@@ -12,7 +12,7 @@ import { ModelNames } from "src/app/analyst/constants/analyst.constants";
 export class ResultViewComponent implements OnInit {
     @Input() result!: ResultDTO;
     modelName: string | undefined;
-    modelNames = ModelNames;
+    modelViews = modelViews;
 
     ngOnInit() {
         if (!this.result) throw new Error("Result DTO is required");

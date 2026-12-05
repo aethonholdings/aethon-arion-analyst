@@ -1,16 +1,12 @@
 import { formatParameter, ModelPresentation, ParameterPresentation } from "aethon-arion-pipeline";
-import { C1Presentation } from "aethon-arion-c1";
+import { presentationOf } from "./models";
 
 /**
- * Presentation metadata by model name (SimSet views step B0). Each model package supplies its own; a model without
- * one is shown with raw parameter ids and plain values.
+ * Presentation metadata by model name, from the registered model (Model.presentation). A model without one is shown
+ * with raw parameter ids and plain values.
  */
-const PRESENTATIONS: { [modelName: string]: ModelPresentation } = {
-    [C1Presentation.modelName]: C1Presentation
-};
-
 export function presentationFor(modelName: string | undefined | null): ModelPresentation | null {
-    return (modelName && PRESENTATIONS[modelName]) || null;
+    return presentationOf(modelName);
 }
 
 export function parameterPresentation(modelName: string | undefined | null, id: string): ParameterPresentation | undefined {

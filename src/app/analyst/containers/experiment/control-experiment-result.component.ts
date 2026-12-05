@@ -3,7 +3,7 @@ import { ControlExperimentResult } from "./control-experiment";
 
 type Group = { id: string; status: string; performance?: number; orgConfigCount?: number };
 
-/** The outcome of a control experiment SimSet: both groups, and the paired effect of the control step. */
+/** The outcome of a paired experiment SimSet: both arms, and the paired effect of the intervention. */
 @Component({
     standalone: false,
     selector: "arion-control-experiment-result",
@@ -30,6 +30,11 @@ export class ControlExperimentResultComponent {
         }));
     }
 
+    /** The intervention's name: as stored with the state, else the board control step (C1 experiments before the generic one). */
+    get interventionLabel(): string {
+        return this.state?.optimiserData?.intervention?.label ?? "Board control step";
+    }
+
     get result(): ControlExperimentResult | null {
         return this.state?.optimiserData?.result ?? null;
     }
@@ -38,10 +43,10 @@ export class ControlExperimentResultComponent {
     verdict(r: ControlExperimentResult): string {
         const margin = 1.96 * r.standardError;
         if (!r.significant) {
-            return `No detectable effect: the step's effect is between ${this._n(r.ci95[0])} and ${this._n(r.ci95[1])} (95%), which includes 0. More org configs would narrow this (±${this._n(margin)} now).`;
+            return `No detectable effect: the intervention's effect is between ${this._n(r.ci95[0])} and ${this._n(r.ci95[1])} (95%), which includes 0. More org configs would narrow this (±${this._n(margin)} now).`;
         }
         const direction = r.delta < 0 ? "lowers" : "raises";
-        return `The control step ${direction} performance by ${this._n(Math.abs(r.delta))} (95% interval ${this._n(r.ci95[0])} to ${this._n(r.ci95[1])}).`;
+        return `${this.interventionLabel} ${direction} performance by ${this._n(Math.abs(r.delta))} (95% interval ${this._n(r.ci95[0])} to ${this._n(r.ci95[1])}).`;
     }
 
     private _n(value: number): string {

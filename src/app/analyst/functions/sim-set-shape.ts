@@ -1,5 +1,5 @@
 import { ConvergenceTestDTO, OptimiserStateDTO, SimSetDTO, StateType, parameterValue } from "aethon-arion-pipeline";
-import { pairedDifference } from "aethon-arion-c1";
+import { pairedDifference } from "aethon-arion-pipeline";
 
 /**
  * Shapes a SimSet for the analyst's views (SimSet views plan, step V0):

@@ -1,3 +1,4 @@
+import { presentationFor } from "src/app/analyst/functions/presentation";
 import { Component, Input, OnChanges, ChangeDetectionStrategy } from "@angular/core";
 import { SimSetDTO } from "aethon-arion-pipeline";
 import { ShapedStep } from "src/app/analyst/functions/sim-set-shape";
@@ -69,7 +70,14 @@ export class SimSetSummaryComponent implements OnChanges {
         this.finished = s.state === "completed" && times("end").length ? new Date(Math.max(...times("end"))) : null;
     }
 
-    /** The control experiment's result, from its single optimiser state. */
+    /** The paired experiment's intervention: as stored with its state, else the board control step (C1 experiments before the generic one). */
+    get interventionLabel(): string {
+        const p: any = this.simSet?.optimiserParams ?? {};
+        const stored = (this.simSet?.optimiserStates?.[0] as any)?.optimiserData?.intervention?.label;
+        return stored ?? (p.intervention ? presentationFor(this.simSet?.modelName)?.interventions?.find((i) => i.id === p.intervention)?.label ?? p.intervention : "Board control step");
+    }
+
+    /** The paired experiment's result, from its single optimiser state. */
     get experiment(): any {
         return (this.simSet?.optimiserStates?.[0] as any)?.optimiserData?.result ?? null;
     }

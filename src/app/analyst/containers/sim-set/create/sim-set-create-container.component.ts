@@ -5,6 +5,8 @@ import { Views } from "src/app/analyst/constants/analyst.constants";
 import { AnalystService } from "src/app/analyst/services/analyst.service";
 import { ModelService } from "src/app/analyst/services/model.service";
 import { Breadcrumb } from "src/app/analyst/widgets/breadcrumbs/breadcrumbs.component";
+import { modelViews } from "src/app/analyst/components/models/model-views";
+import { modelNames } from "src/app/analyst/functions/models";
 
 @Component({
     standalone: false,
@@ -20,9 +22,14 @@ export class SimSetCreateContainerComponent implements OnInit {
     isCloning: boolean = false;
     errors: string[] = [];
     creating: boolean = false;
-    /** "single": the SimSet form; "range": one SimSet per combination of spans and layers (?tab=range). */
+    /** "single": the SimSet form; "range": a model's series form (ModelViews.simSetSeries; ?tab=range). */
     activeTab: "single" | "range" = "single";
-    /** ?pinOrgConfig=<id>: the form that optimises only the gains of that org config, on its own matrices. */
+    /** The models' series forms, one tab each. */
+    series: { modelName: string; label: string }[] = modelNames()
+        .filter((m) => modelViews(m).simSetSeries)
+        .map((m) => ({ modelName: m, label: modelViews(m).simSetSeries!.label }));
+    seriesModel: string | null = this.series[0]?.modelName ?? null;
+    /** ?pinOrgConfig=<id>: the form that varies only the rescaling parameters of that org config, on its own draws. */
     pinOrgConfigId: number | null = null;
 
     constructor(
@@ -37,10 +44,10 @@ export class SimSetCreateContainerComponent implements OnInit {
         const pin = this.activatedRoute.snapshot.queryParamMap.get("pinOrgConfig");
         if (pin && Number.isInteger(Number(pin))) {
             this.pinOrgConfigId = Number(pin);
-            this.breadcrumbs = [{ label: "SimSets", route: ["/sim-set"] }, { label: `Gains of org config ${pin}` }];
+            this.breadcrumbs = [{ label: "SimSets", route: ["/sim-set"] }, { label: `Fixed draws of org config ${pin}` }];
             return;
         }
-        if (!cloneId && this.activatedRoute.snapshot.queryParamMap.get("tab") === "range") this.activeTab = "range";
+        if (!cloneId && this.activatedRoute.snapshot.queryParamMap.get("tab") === "range" && this.series.length > 0) this.activeTab = "range";
 
         if (cloneId) {
             this.isCloning = true;
@@ -60,6 +67,16 @@ export class SimSetCreateContainerComponent implements OnInit {
                 } as SimSetDTO;
             });
         }
+    }
+
+    /** The chosen model's series form. */
+    get seriesComponent(): any {
+        return this.seriesModel ? modelViews(this.seriesModel).simSetSeries?.component ?? null : null;
+    }
+
+    selectSeries(modelName: string): void {
+        this.seriesModel = modelName;
+        this.selectTab("range");
     }
 
     selectTab(tab: "single" | "range"): void {

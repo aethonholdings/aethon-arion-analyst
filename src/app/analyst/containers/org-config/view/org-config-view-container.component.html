@@ -4,9 +4,9 @@
         <h2>OrgConfig {{ orgConfig.id }}</h2>
         <div class="flex gap-2">
             <a class="btn btn-sm btn-outline btn-primary" [routerLink]="['/sim-set/create']" [queryParams]="{ pinOrgConfig: orgConfig.id }"
-                title="Create a SimSet that optimises only the gains of this org config, on its own matrices">Optimise gains</a>
+                title="Create a SimSet that varies only the parameters that rescale this org config's random draws (C1: the gains), on those draws">Optimise on fixed draws</a>
             <a class="btn btn-sm btn-primary" [routerLink]="['/experiment/new']" [queryParams]="{ orgConfig: orgConfig.id }"
-                title="Run these settings with and without the board's control step">Control experiment</a>
+                title="Run these settings with and without one of the model's interventions">Paired experiment</a>
         </div>
     </div>
     <div class="content-block">

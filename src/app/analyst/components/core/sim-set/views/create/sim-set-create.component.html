@@ -34,5 +34,5 @@
 
     <!-- Model-specific Configuration -->
     <div class="divider"></div>
-    <arion-c1-sim-set *ngIf="selected === 'C1'" [(simSet)]="simSet"></arion-c1-sim-set>
+    <ng-container *arionModelView="modelViews(simSet.modelName).simSetCreate; inputs: { simSet: simSet }; outputs: { simSetChange: onSimSetChange }"></ng-container>
 </form>

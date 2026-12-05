@@ -12,6 +12,7 @@ import { ExperimentCreateContainerComponent } from "src/app/analyst/containers/e
 import { MonitorContainerComponent } from "src/app/analyst/containers/monitor/monitor-container.component";
 import { DesignPointIndexContainerComponent } from "src/app/analyst/containers/design-point/index/design-point-index-container.component";
 import { DesignPointViewContainerComponent } from "src/app/analyst/containers/design-point/view/design-point-view-container.component";
+import { SimSetGridCreateContainerComponent } from "src/app/analyst/containers/sim-set/grid/sim-set-grid-create-container.component";
 import { SimSetOrgConfigContainerComponent } from "src/app/analyst/containers/sim-set/org-config/sim-set-org-config-container.component";
 
 const routes: Routes = [
@@ -19,6 +20,7 @@ const routes: Routes = [
         path: "sim-set",
         children: [
             { path: "create", component: SimSetCreateContainerComponent },
+            { path: "grid", component: SimSetGridCreateContainerComponent },
             { path: ":id/org-config", component: SimSetOrgConfigContainerComponent },
             { path: ":id", component: SimSetViewContainerComponent },
             { path: "", component: SimSetIndexContainerComponent }

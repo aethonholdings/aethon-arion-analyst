@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, OnChanges, Output, ChangeDetectionStrategy } from "@angular/core";
-import { RegressorPresentation } from "aethon-arion-pipeline";
+import { ModelPresentation, RegressorPresentation } from "aethon-arion-pipeline";
 import { DesignPointDTO } from "src/app/analyst/services/analyst.service";
 import {
     DesignPointOutcome,
@@ -7,8 +7,11 @@ import {
     MAX_VIF,
     multiple,
     MultipleAnalysis,
-    OUTCOMES,
+    OutcomeDefinition,
     outcomeDefinition,
+    outcomesFor,
+    outcomeValue,
+    outcomeWeight,
     transformedValue,
     univariate
 } from "src/app/analyst/functions/design-points";
@@ -31,9 +34,11 @@ export class DesignPointDriversComponent implements OnChanges {
     @Input() regressors: RegressorPresentation[] = [];
     @Input() failingBelow: number = 0.1;
     @Input() workingAbove: number = 0.8;
+    /** The model's presentation: its metrics are offered as outcomes too. */
+    @Input() presentation: ModelPresentation | null = null;
     @Output() designPointClick = new EventEmitter<number>();
 
-    readonly outcomes = OUTCOMES;
+    outcomes: OutcomeDefinition[] = outcomesFor(null);
     readonly maxVif = MAX_VIF;
     outcome: DesignPointOutcome = "failingShare";
     selected: string[] = [];
@@ -46,6 +51,8 @@ export class DesignPointDriversComponent implements OnChanges {
     private _regressorKey = "";
 
     ngOnChanges(): void {
+        this.outcomes = outcomesFor(this.presentation);
+        if (!this.outcomes.some((o) => o.id === this.outcome)) this.outcome = "failingShare";
         const key = this.regressors.map((r) => r.id).join(",");
         if (key !== this._regressorKey) {
             this._regressorKey = key;
@@ -60,21 +67,31 @@ export class DesignPointDriversComponent implements OnChanges {
     }
 
     get outcomeLabel(): string {
-        return outcomeDefinition(this.outcome).label;
+        return outcomeDefinition(this.outcome, this.presentation).label;
     }
 
     get outcomeDescription(): string {
         if (this.outcome === "failingShare") return `Share of org configs below ${Math.round(100 * this.failingBelow)}% of the performance ceiling`;
         if (this.outcome === "workingShare") return `Share of org configs above ${Math.round(100 * this.workingAbove)}% of the performance ceiling`;
-        return outcomeDefinition(this.outcome).description;
+        return outcomeDefinition(this.outcome, this.presentation).description;
+    }
+
+    /** Values of the outcome are shares (shown as percentages). */
+    get outcomePercent(): boolean {
+        return outcomeDefinition(this.outcome, this.presentation).percent;
+    }
+
+    /** An outcome value as text: a percentage for shares, else a number. */
+    outcomeText(v: number | null | undefined): string {
+        return this.outcomePercent ? this.percent(v) : this.number(v);
     }
 
     get proportion(): boolean {
-        return outcomeDefinition(this.outcome).kind === "proportion";
+        return outcomeDefinition(this.outcome, this.presentation).kind === "proportion";
     }
 
     get orgConfigTotal(): number {
-        return (this.model?.design.points ?? []).reduce((s, p) => s + p.orgConfigs, 0);
+        return (this.model?.design.points ?? []).reduce((s, p) => s + outcomeWeight(p, this.outcome), 0);
     }
 
     isSelected(id: string): boolean {
@@ -103,15 +120,15 @@ export class DesignPointDriversComponent implements OnChanges {
             return;
         }
         this.scatter = this.points
-            .map((p) => ({ p, x: transformedValue(regressor, p), y: (p as any)[this.outcome] as number | null }))
+            .map((p) => ({ p, x: transformedValue(regressor, p), y: outcomeValue(p, this.outcome) }))
             .filter(({ x, y }) => Number.isFinite(x) && y !== null && Number.isFinite(y))
             .map(({ p, x, y }) => ({
                 x,
                 y: y as number,
-                weight: p.orgConfigs,
+                weight: outcomeWeight(p, this.outcome),
                 group: `${p.agentCount} agent${p.agentCount === 1 ? "" : "s"}`,
                 id: p.id,
-                label: `Design point ${p.id}: ${this.outcomeLabel} ${this.percent(y)} · ${p.orgConfigs} org configs · ${regressor.label} ${regressor.transform === "log10" ? this.number(10 ** x) : this.number(x)}`
+                label: `Design point ${p.id}: ${this.outcomeLabel} ${this.outcomeText(y)} · ${outcomeWeight(p, this.outcome)} org configs · ${regressor.label} ${regressor.transform === "log10" ? this.number(10 ** x) : this.number(x)}`
             }));
     }
 

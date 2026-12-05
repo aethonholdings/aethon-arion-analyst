@@ -116,7 +116,7 @@
             </select>
             <span class="text-xs opacity-60">one dot per design point, sized by its org configs; click to open it</span>
         </div>
-        <arion-scatter-chart [points]="scatter" [xLabel]="scatterXLabel" [yLabel]="outcomeLabel" [yPercent]="true" (pointClick)="designPointClick.emit($event)"></arion-scatter-chart>
+        <arion-scatter-chart [points]="scatter" [xLabel]="scatterXLabel" [yLabel]="outcomeLabel" [yPercent]="outcomePercent" (pointClick)="designPointClick.emit($event)"></arion-scatter-chart>
     </div>
 </div>
 

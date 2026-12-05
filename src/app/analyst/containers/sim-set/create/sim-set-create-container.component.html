@@ -7,7 +7,7 @@
 <ng-container *ngIf="pinOrgConfigId === null">
 <div *ngIf="!isCloning" role="tablist" class="tabs tabs-bordered mt-4">
     <button role="tab" class="tab" [class.tab-active]="activeTab === 'single'" (click)="selectTab('single')">Single SimSet</button>
-    <button role="tab" class="tab" [class.tab-active]="activeTab === 'range'" (click)="selectTab('range')">Spans × layers set</button>
+    <button *ngFor="let s of series" role="tab" class="tab" [class.tab-active]="activeTab === 'range' && seriesModel === s.modelName" (click)="selectSeries(s.modelName)">{{ s.label }}</button>
 </div>
 
 <div *ngIf="activeTab === 'single'">
@@ -34,5 +34,5 @@
 </div>
 </div>
 
-<arion-sim-set-range-create *ngIf="activeTab === 'range'"></arion-sim-set-range-create>
+<ng-container *ngIf="activeTab === 'range'"><ng-container *arionModelView="seriesComponent"></ng-container></ng-container>
 </ng-container>

@@ -160,16 +160,21 @@ export interface FleetDTO {
 }
 
 /**
- * GET /org-config/:id/matrix-pin: the seed that regenerates an org config's random matrices, its configurator
- * parameters with that seed set (matrixSeed), and the SimSet it came from; pinnable false with a reason otherwise.
+ * GET /org-config/:id/draw-pin: the seed that regenerates an org config's random draws, the parameters that only
+ * rescale them, its configurator parameters with that seed set (drawSeed), and the SimSet it came from; pinnable false
+ * with a reason otherwise.
  */
-export interface MatrixPinDTO {
+export interface DrawPinDTO {
     orgConfigId: number;
     pinnable: boolean;
     reason: string | null;
     agentCount: number;
     replicate: number | null;
-    matrixSeed: number | null;
+    drawSeed: number | null;
+    /** Deprecated: same as drawSeed. */
+    matrixSeed?: number | null;
+    /** The parameters that only rescale the fixed draws (absent from servers before draw pinning was model-neutral). */
+    rescalingParameters?: string[];
     modelName: string;
     configuratorName: string;
     configuratorParams: any;
@@ -202,6 +207,8 @@ export interface DesignPointDTO {
     sdShare: number | null;
     failingShare: number | null;
     workingShare: number | null;
+    /** The model's declared metrics (ModelPresentation.metrics) over the org configs that reported them; absent from older servers. */
+    metrics?: { [metricId: string]: DesignPointMetricDTO };
     simSets: { id: number; description: string; steps: { stepCount: number; optimiserStateId: number }[] }[];
 }
 
@@ -209,6 +216,14 @@ export interface DesignPointIndexDTO {
     failingBelow: number;
     workingAbove: number;
     designPoints: DesignPointDTO[];
+}
+
+/** One model metric over a design point's org configs: mean and spread of their means, and the share at or above its threshold. */
+export interface DesignPointMetricDTO {
+    mean: number | null;
+    sd: number | null;
+    orgConfigs: number;
+    aboveShare: number | null;
 }
 
 export interface DesignPointViewDTO extends DesignPointDTO {
@@ -222,6 +237,8 @@ export interface DesignPointViewDTO extends DesignPointDTO {
         avgPerformance: number | null;
         stdDevPerformance: number | null;
         share: number | null;
+        /** Mean of each metric over the org config's runs (absent from older servers). */
+        metrics?: { [metricId: string]: number };
         state: string;
         converged: boolean;
     }[];
@@ -401,9 +418,9 @@ export class AnalystService {
         return this.apiService.request$<ProgressDTO>("ProgressController_index", {});
     }
 
-    /** The seed and settings to optimise the gains of one org config on its own matrices (see MatrixPinDTO). */
-    getOrgConfigMatrixPin$(id: number): Observable<MatrixPinDTO> {
-        return this.apiService.request$<MatrixPinDTO>("OrgConfigController_matrixPin", { params: { id } });
+    /** The seed and settings to vary one org config's rescaling parameters on its own draws (see DrawPinDTO). */
+    getOrgConfigDrawPin$(id: number): Observable<DrawPinDTO> {
+        return this.apiService.request$<DrawPinDTO>("OrgConfigController_drawPin", { params: { id } });
     }
 
     /** Every design point of a model with its outcomes (GET /design-point). */

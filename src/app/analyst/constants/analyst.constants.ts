@@ -1,4 +1,3 @@
-import { C1 } from "aethon-arion-c1";
 
 export enum Views {
     INDEX = "index",
@@ -10,6 +9,4 @@ export enum Views {
     DELETE = "delete"
 }
 
-export const ModelNames = {
-    C1: C1.name
-};
+

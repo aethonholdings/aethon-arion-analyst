@@ -1,6 +1,1 @@
-<div *ngIf="simSet.modelName === C1ModelName">
-    <arion-c1-optimiser-state-transitions
-        [simSet]="simSet"
-        (selected)="onSelect($event)"
-    ></arion-c1-optimiser-state-transitions>
-</div>
+<ng-container *arionModelView="modelViews(simSet.modelName).optimiserStateTransitions; inputs: { simSet: simSet }; outputs: { selected: onSelected }"></ng-container>

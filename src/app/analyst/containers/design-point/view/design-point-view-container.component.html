@@ -35,6 +35,16 @@
         </div>
     </div>
 
+    <div *ngIf="metrics.length > 0" class="stats stats-vertical lg:stats-horizontal shadow w-full mb-6">
+        <div *ngFor="let m of metrics" class="stat" [title]="m.description ?? ''">
+            <div class="stat-title">{{ m.label }}</div>
+            <div class="stat-value">{{ metricText(m, p.metrics?.[m.id]?.mean) }}</div>
+            <div class="stat-desc">
+                mean of {{ p.metrics?.[m.id]?.orgConfigs }} org configs<span *ngIf="m.threshold"> · {{ m.threshold.label }} {{ percent(p.metrics?.[m.id]?.aboveShare) }}</span>
+            </div>
+        </div>
+    </div>
+
     <div class="grid lg:grid-cols-2 gap-8">
         <div>
             <div class="divider">Org configs by share of the ceiling</div>
@@ -61,7 +71,7 @@
     <div class="divider">Org configs, best first</div>
     <table class="table table-xs">
         <thead>
-            <tr><th class="text-right">#</th><th>Org config</th><th>Sim config</th><th class="text-right">Replicate</th><th class="text-right">Runs</th><th class="text-right">{{ performanceLabel }}</th><th class="text-right">Share of ceiling</th><th>State</th></tr>
+            <tr><th class="text-right">#</th><th>Org config</th><th>Sim config</th><th class="text-right">Replicate</th><th class="text-right">Runs</th><th class="text-right">{{ performanceLabel }}</th><th class="text-right">Share of ceiling</th><th *ngFor="let m of metrics" class="text-right">{{ m.label }}</th><th>State</th></tr>
         </thead>
         <tbody>
             <tr *ngFor="let o of p.orgConfigList; index as i" [class.opacity-60]="o.share !== null && o.share < p.failingBelow">
@@ -72,6 +82,7 @@
                 <td class="text-right">{{ o.runCount }}</td>
                 <td class="text-right">{{ o.avgPerformance === null ? "–" : (o.avgPerformance | number: "1.0-0") }}</td>
                 <td class="text-right">{{ percent(o.share) }}</td>
+                <td *ngFor="let m of metrics" class="text-right">{{ metricText(m, o.metrics?.[m.id]) }}</td>
                 <td>{{ o.state }}</td>
             </tr>
         </tbody>

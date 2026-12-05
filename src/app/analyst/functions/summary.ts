@@ -1,4 +1,5 @@
-import { SimSetDTO, parameterValue } from "aethon-arion-pipeline";
+import { GradientAscentOptimiser, PairedExperimentOptimiser, SimSetDTO, parameterValue } from "aethon-arion-pipeline";
+import { modelFor } from "./models";
 import { ShapedStep } from "./sim-set-shape";
 import { formatValue, parameterLabel, parameterPresentation, presentationFor } from "./presentation";
 
@@ -9,14 +10,21 @@ import { formatValue, parameterLabel, parameterPresentation, presentationFor } f
  */
 export type SummaryKind = "gradient-ascent" | "control-experiment" | "generic";
 
-/** Summary kind by "<modelName>:<optimiserName>"; a model with another optimiser gets the generic summary. */
-const SUMMARY_KINDS: { [key: string]: SummaryKind } = {
-    "C1:C1GradientAscentOptimiser": "gradient-ascent",
-    "C1:C1ControlExperimentOptimiser": "control-experiment"
-};
-
+/**
+ * Summary kind by the kind of the model's optimiser: a gradient ascent (any model's subclass of the pipeline's
+ * GradientAscentOptimiser), a paired experiment (PairedExperimentOptimiser, generic or a model's fixed-intervention
+ * subclass), else the generic summary.
+ */
 export function summaryKind(simSet: Pick<SimSetDTO, "modelName" | "optimiserName">): SummaryKind {
-    return SUMMARY_KINDS[`${simSet.modelName}:${simSet.optimiserName}`] ?? "generic";
+    let optimiser: unknown = null;
+    try {
+        optimiser = simSet.optimiserName ? modelFor(simSet.modelName)?.getOptimiser(simSet.optimiserName) : null;
+    } catch {
+        optimiser = null;
+    }
+    if (optimiser instanceof GradientAscentOptimiser) return "gradient-ascent";
+    if (optimiser instanceof PairedExperimentOptimiser) return "control-experiment";
+    return "generic";
 }
 
 /** "C1GradientAscentOptimiser" -> "Gradient ascent", "C1BaseConfigurator" -> "Base configurator". */
@@ -253,7 +261,11 @@ export function optimiserSettings(simSet: SimSetDTO): Setting[] {
         return result;
     }
     if (summaryKind(simSet) === "control-experiment") {
-        return [{ id: "orgConfigs", label: "Org configs per group", value: String(p.orgConfigs ?? "–") }];
+        const intervention = (simSet as any).optimiserStates?.[0]?.optimiserData?.intervention?.label ?? (p.intervention ? (presentationFor(simSet.modelName)?.interventions ?? []).find((i) => i.id === p.intervention)?.label ?? p.intervention : "Board control step");
+        return [
+            { id: "intervention", label: "Intervention", value: intervention },
+            { id: "orgConfigs", label: "Org configs per arm", value: String(p.orgConfigs ?? "–") }
+        ];
     }
     return Object.entries(p)
         .filter(([key]) => key !== "parameterSpace")

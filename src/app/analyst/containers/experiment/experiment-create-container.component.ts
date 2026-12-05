@@ -1,29 +1,27 @@
 import { Component, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { finalize } from "rxjs";
+import { InterventionPresentation, PAIRED_EXPERIMENT_OPTIMISER } from "aethon-arion-pipeline";
 import { AnalystService } from "src/app/analyst/services/analyst.service";
 import { Breadcrumb } from "src/app/analyst/widgets/breadcrumbs/breadcrumbs.component";
 import { SpinnerService } from "src/app/root/components/spinner/spinner.service";
-import { CONTROL_EXPERIMENT_OPTIMISER } from "./control-experiment";
+import { modelFor, presentationOf } from "src/app/analyst/functions/models";
+import { applyFields, fieldProblems, groupFields, ParameterField, parameterFields } from "src/app/analyst/functions/parameter-form";
 
-/** Settings shown on the form; every other configurator setting is kept as it was in the source configuration. */
+/** The experiment's own settings; the configurator settings are the fields. */
 export interface ExperimentForm {
     description: string;
     orgConfigs: number;
     days: number;
-    spans: number;
-    layers: number;
-    graph: string;
-    actionStateProbability: number;
-    gains: { influence: number; judgment: number; incentive: number };
-    matrixInit: { influence: string; judgment: string; incentive: string };
-    reporting: { unitPrice: number; unitPayroll: number };
+    intervention: string;
 }
 
 /**
- * Configures a control experiment: the configurator settings of an org config (or of an earlier experiment), edited,
- * run as a control group and a test group (with the board's control step) of the chosen number of org configs each.
- * Query parameters: orgConfig=<id> or simSet=<id of an earlier experiment>.
+ * Configures a paired experiment, for any model with interventions (ModelPresentation.interventions): the
+ * configurator settings of an org config (or of an earlier experiment), edited, run as a control arm and a treatment
+ * arm that differ only by the chosen intervention, with the chosen number of org configs each. The settings shown are
+ * the model's presented parameters; any other setting is kept as it was in the source. Query parameters:
+ * orgConfig=<id> or simSet=<id of an earlier experiment>.
  */
 @Component({
     standalone: false,
@@ -33,12 +31,14 @@ export interface ExperimentForm {
 })
 export class ExperimentCreateContainerComponent implements OnInit {
     form: ExperimentForm | null = null;
+    fields: ParameterField[] = [];
+    groups: { group: string; fields: ParameterField[] }[] = [];
+    interventions: InterventionPresentation[] = [];
+    modelName: string = "";
     source: string = "";
     error: string | null = null;
     submitting: boolean = false;
-    breadcrumbs: Breadcrumb[] = [{ label: "SimSets", route: ["/sim-set"] }, { label: "New control experiment" }];
-    matrixInitTypes = ["random", "hybrid", "purposeful", "null"];
-    graphs = ["top-down", "teams"];
+    breadcrumbs: Breadcrumb[] = [{ label: "SimSets", route: ["/sim-set"] }, { label: "New paired experiment" }];
     private _base: any = {};
 
     constructor(
@@ -56,7 +56,7 @@ export class ExperimentCreateContainerComponent implements OnInit {
             this.analystService.getOrgConfig$(Number(orgConfigId)).subscribe({
                 next: (orgConfig: any) => {
                     this.source = `OrgConfig ${orgConfig.id}`;
-                    this._load(orgConfig.configuratorParams?.data, orgConfig.simConfigs?.[0]?.days, 100, `Control experiment from OrgConfig ${orgConfig.id}`);
+                    this._load(orgConfig.configuratorParams?.modelName, orgConfig.configuratorParams?.data, orgConfig.simConfigs?.[0]?.days, 100, undefined, `Paired experiment from OrgConfig ${orgConfig.id}`);
                 },
                 error: (error) => (this.error = `OrgConfig ${orgConfigId} could not be loaded: ${error?.message ?? error}`)
             });
@@ -65,40 +65,49 @@ export class ExperimentCreateContainerComponent implements OnInit {
                 next: (simSet: any) => {
                     this.source = `SimSet ${simSet.id}`;
                     const params = simSet.optimiserParams ?? {};
-                    this._load(params.config, simSet.simConfigParams?.days, Math.min(2000, (params.orgConfigs ?? 50) * 2), simSet.description);
+                    // an earlier experiment's intervention: as stored, or the one its optimiser fixes (C1 control experiments)
+                    let intervention: string | undefined = params.intervention;
+                    if (!intervention) {
+                        try {
+                            intervention = (modelFor(simSet.modelName)?.getOptimiser(simSet.optimiserName) as any)?.intervention?.(params)?.id;
+                        } catch {
+                            intervention = undefined;
+                        }
+                    }
+                    this._load(simSet.modelName, params.config, simSet.simConfigParams?.days, Math.min(2000, (params.orgConfigs ?? 50) * 2), intervention, simSet.description);
                 },
                 error: (error) => (this.error = `SimSet ${simSetId} could not be loaded: ${error?.message ?? error}`)
             });
         } else {
-            this.error = "Open this page from an org config (Control experiment) or from an earlier experiment.";
+            this.error = "Open this page from an org config (Paired experiment) or from an earlier experiment.";
         }
+    }
+
+    /** The chosen intervention. */
+    intervention(): InterventionPresentation | undefined {
+        return this.interventions.find((i) => i.id === this.form?.intervention);
     }
 
     /** The configurator settings the experiment will run (source settings with the form's edits applied). */
     config(): any {
-        const f = this.form as ExperimentForm;
-        return {
-            ...this._base,
-            spans: f.spans,
-            layers: f.layers,
-            graph: f.graph,
-            actionStateProbability: f.actionStateProbability,
-            gains: { ...(this._base.gains ?? {}), ...f.gains },
-            matrixInit: { ...(this._base.matrixInit ?? {}), ...f.matrixInit },
-            reporting: { ...(this._base.reporting ?? {}), ...f.reporting }
-        };
+        return applyFields(this._base, this.fields);
     }
 
-    /** Problems that prevent submission (empty when the form is valid). */
+    /** Problems that prevent submission (empty when the form is valid), including the optimiser's own checks. */
     problems(): string[] {
         const f = this.form;
         if (!f) return [];
         const problems: string[] = [];
-        if (!Number.isInteger(f.orgConfigs) || f.orgConfigs < 2 || f.orgConfigs > 2000) problems.push("Org configs per group must be a whole number from 2 to 2,000");
+        if (!Number.isInteger(f.orgConfigs) || f.orgConfigs < 2 || f.orgConfigs > 2000) problems.push("Org configs per arm must be a whole number from 2 to 2,000");
         if (!Number.isInteger(f.days) || f.days < 1) problems.push("Days must be a whole number of at least 1");
-        if (!Number.isInteger(f.spans) || f.spans < 1 || !Number.isInteger(f.layers) || f.layers < 1) problems.push("Spans and layers must be whole numbers of at least 1");
-        for (const [name, value] of Object.entries(f.gains)) if (!(value >= 0)) problems.push(`The ${name} gain must be a number of at least 0`);
-        if (!(f.actionStateProbability >= 0 && f.actionStateProbability <= 1)) problems.push("The action state probability must be between 0 and 1");
+        problems.push(...fieldProblems(this.fields));
+        if (problems.length === 0) {
+            try {
+                problems.push(...(modelFor(this.modelName)?.getOptimiser(PAIRED_EXPERIMENT_OPTIMISER).validateParameters(this._params()) ?? []));
+            } catch (error) {
+                problems.push(`${this.modelName} does not run paired experiments`);
+            }
+        }
         return problems;
     }
 
@@ -108,11 +117,11 @@ export class ExperimentCreateContainerComponent implements OnInit {
         this.spinnerService.show("Creating the experiment...");
         this.analystService
             .createSimSet$({
-                modelName: "C1",
+                modelName: this.modelName,
                 description: this.form.description,
-                optimiserName: CONTROL_EXPERIMENT_OPTIMISER,
+                optimiserName: PAIRED_EXPERIMENT_OPTIMISER,
                 simConfigParams: { days: this.form.days, randomStreamType: "random" },
-                optimiserParams: { config: this.config(), orgConfigs: this.form.orgConfigs }
+                optimiserParams: this._params()
             } as any)
             .pipe(
                 finalize(() => {
@@ -126,24 +135,42 @@ export class ExperimentCreateContainerComponent implements OnInit {
             });
     }
 
-    private _load(data: any, days: number | undefined, orgConfigs: number, description: string): void {
+    /** "board.controlStep: false → true" */
+    settingsText(settings: { [id: string]: any }): string {
+        return Object.entries(settings ?? {}).map(([id, v]) => `${this.fieldLabel(id)} ${JSON.stringify(v)}`).join(", ");
+    }
+
+    fieldLabel(id: string): string {
+        return presentationOf(this.modelName)?.parameters.find((p) => p.id === id)?.label ?? id;
+    }
+
+    private _params() {
+        const f = this.form as ExperimentForm;
+        return { config: this.config(), orgConfigs: f.orgConfigs, intervention: f.intervention };
+    }
+
+    private _load(modelName: string | undefined, data: any, days: number | undefined, orgConfigs: number, intervention: string | undefined, description: string): void {
         if (!data) {
             this.error = `${this.source} has no configurator settings`;
             return;
         }
+        const presentation = presentationOf(modelName);
+        this.interventions = presentation?.interventions ?? [];
+        if (!modelName || this.interventions.length === 0) {
+            this.error = `${modelName ?? "This model"} declares no interventions to run a paired experiment with`;
+            return;
+        }
+        this.modelName = modelName;
         this._base = JSON.parse(JSON.stringify(data));
-        delete this._base.board; // the experiment sets the control step for each group
+        // the intervention sets its own parameters in each arm; a fixed seed is not a setting to edit
+        const exclude = [...new Set(this.interventions.flatMap((i) => [...Object.keys(i.control), ...Object.keys(i.treatment)])), "drawSeed", "matrixSeed"];
+        this.fields = parameterFields(presentation, data, exclude);
+        this.groups = groupFields(this.fields);
         this.form = {
             description,
             orgConfigs,
             days: days ?? 100,
-            spans: data.spans,
-            layers: data.layers,
-            graph: data.graph,
-            actionStateProbability: data.actionStateProbability,
-            gains: { ...data.gains },
-            matrixInit: { ...data.matrixInit },
-            reporting: { unitPrice: data.reporting?.unitPrice ?? 1, unitPayroll: data.reporting?.unitPayroll ?? 1 }
+            intervention: this.interventions.some((i) => i.id === intervention) ? (intervention as string) : this.interventions[0].id
         };
     }
 }

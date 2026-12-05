@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from "@angular/core";
-import { C1ModelName } from "aethon-arion-c1";
 import { SimSetDTO } from "aethon-arion-pipeline";
 import { ModelService } from "src/app/analyst/services/model.service";
+import { modelViews } from "src/app/analyst/components/models/model-views";
 
 @Component({
     standalone: false,
@@ -14,17 +14,14 @@ export class SimSetCreateComponent implements OnInit {
     @Input() simSet!: SimSetDTO;
     @Output() simSetChange: EventEmitter<SimSetDTO> = new EventEmitter<SimSetDTO>();
     models!: string[];
-    selected!: string;
+    modelViews = modelViews;
+    onSimSetChange = (simSet: SimSetDTO) => this.simSetChange.emit(simSet);
 
     constructor(private modelService: ModelService) {}
 
     ngOnInit(): void {
         this.models = this.modelService.getModels().map((model) => model.name);
-        if (this.models.length > 0) {
-            this.selected = this.models[0];
-        } else {
-            throw new Error("No models configured");
-        }
-        this.simSet.modelName = C1ModelName;
+        if (this.models.length === 0) throw new Error("No models configured");
+        if (!this.simSet.modelName || !this.models.includes(this.simSet.modelName)) this.simSet.modelName = this.models[0];
     }
 }

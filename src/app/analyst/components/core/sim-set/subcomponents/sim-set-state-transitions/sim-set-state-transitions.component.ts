@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from "@angular/core";
-import { C1ModelName } from "aethon-arion-c1";
+import { modelViews } from "src/app/analyst/components/models/model-views";
 import { SimSetDTO } from "aethon-arion-pipeline";
 
 @Component({
@@ -12,7 +12,8 @@ import { SimSetDTO } from "aethon-arion-pipeline";
 export class SimSetStateTransitionsComponent {
     @Input() simSet!: SimSetDTO;
     @Output() selected: EventEmitter<number> = new EventEmitter<number>();
-    C1ModelName = C1ModelName;
+    modelViews = modelViews;
+    onSelected = (optimiserStateId: number) => this.onSelect(optimiserStateId);
 
     onSelect(optimiserStateId: number) {
         this.selected.emit(optimiserStateId);

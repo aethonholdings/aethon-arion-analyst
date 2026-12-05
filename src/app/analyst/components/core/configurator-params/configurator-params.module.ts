@@ -1,3 +1,4 @@
+import { ModelViewDirective } from "src/app/analyst/widgets/model-view/model-view.directive";
 import { NgModule } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { ConfiguratorParamsComponent } from "./top/configurator-params.component";
@@ -7,7 +8,7 @@ import { C1Module } from "../../models/c1/c1.module";
 
 @NgModule({
     declarations: [ConfiguratorParamsComponent, ConfiguratorParamsCardComponent],
-    imports: [CommonModule, FormsModule, C1Module],
+    imports: [CommonModule, FormsModule, C1Module, ModelViewDirective],
     exports: [ConfiguratorParamsComponent]
 })
 export class ConfiguratorParamsModule {}

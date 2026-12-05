@@ -1,6 +1,6 @@
 import { C1Presentation } from "aethon-arion-c1";
 import { aggregatedLogistic, weightedLeastSquares } from "./regression";
-import { buildDesign, designPointsCsv, filterDesignPoints, fitOutcome, multiple, transformedValue, univariate } from "./design-points";
+import { buildDesign, designPointsCsv, filterDesignPoints, fitOutcome, multiple, outcomeDefinition, outcomesFor, outcomeValue, outcomeWeight, transformedValue, univariate } from "./design-points";
 
 const regressors = C1Presentation.regressors!;
 const reg = (id: string) => regressors.find((r) => r.id === id)!;
@@ -46,9 +46,10 @@ export const designPoint = (id: number, over: any = {}): any => {
 const points = Array.from({ length: 60 }, (_, i) => designPoint(i + 1));
 
 describe("Design point analysis", () => {
-    it("filters by model, org configs, ceiling and SimSet", () => {
-        const all = [...points, designPoint(99, { orgConfigs: 5 }), designPoint(100, { ceiling: null }), { ...designPoint(101), modelName: "C9" }];
-        expect(filterDesignPoints(all, { modelName: "C1", minOrgConfigs: 10, simSetId: null }).length).toBe(60);
+    it("filters by model, org configs and SimSet; a point without a ceiling is kept but has no share outcomes", () => {
+        const all = [...points, designPoint(99, { orgConfigs: 5 }), { ...designPoint(100, { ceiling: null }), meanShare: null, failingShare: null }, { ...designPoint(101), modelName: "C9" }];
+        expect(filterDesignPoints(all, { modelName: "C1", minOrgConfigs: 10, simSetId: null }).length).toBe(61);
+        expect(buildDesign(filterDesignPoints(all, { modelName: "C1", minOrgConfigs: 10, simSetId: null }), C1Presentation.regressors as any, ["layers"], "failingShare").excludedPoints).toBe(1);
         expect(filterDesignPoints(all, { modelName: "C1", minOrgConfigs: 10, simSetId: 2 }).every((p) => p.simSets[0].id === 2)).toBeTrue();
     });
 
@@ -124,5 +125,49 @@ describe("Design point analysis", () => {
         expect(csv[0].startsWith("designPoint,simSets,agents,spans,layers,gains.influence,gains.judgment,gains.incentive,judgmentIncentiveRatio")).toBeTrue();
         expect(csv[1].split(",")[0]).toBe("1");
         expect(Number(csv[1].split(",")[8])).toBeCloseTo(3, 10);
+    });
+});
+
+describe("Design point metric outcomes", () => {
+    const withMetrics = (id: number, recovery: number, above: number, n: number = 20) => ({
+        ...designPoint(id),
+        metrics: { recovery: { mean: recovery, sd: 0.1, orgConfigs: n, aboveShare: above } }
+    });
+
+    it("offers each declared metric's mean and, with a threshold, its share above", () => {
+        const ids = outcomesFor(C1Presentation as any).map((o) => o.id);
+        expect(ids).toEqual(["failingShare", "workingShare", "meanShare", "sdShare", "metric:compliance", "metric:recovery", "metric:recovery:above", "metric:recoveryTime"]);
+        expect(outcomeDefinition("metric:recovery:above", C1Presentation as any)).toEqual(jasmine.objectContaining({ kind: "proportion", label: "Recovered share", percent: true }));
+        expect(outcomeDefinition("metric:recovery", C1Presentation as any).kind).toBe("continuous");
+        // without the presentation: labelled by the metric id
+        expect(outcomeDefinition("metric:x").label).toBe("x");
+        expect(() => outcomeDefinition("nonsense")).toThrowError(/Unknown/);
+    });
+
+    it("reads a metric's value and weight, and leaves out design points without it", () => {
+        const p = withMetrics(1, 0.4, 0.25, 12);
+        expect(outcomeValue(p, "metric:recovery")).toBe(0.4);
+        expect(outcomeValue(p, "metric:recovery:above")).toBe(0.25);
+        expect(outcomeWeight(p, "metric:recovery")).toBe(12);
+        expect(outcomeValue(designPoint(2), "metric:recovery")).toBeNull();
+        expect(outcomeWeight(p, "failingShare")).toBe(p.orgConfigs);
+        const sample = [withMetrics(1, 0.9, 0.95), withMetrics(2, 0.1, 0.05), designPoint(3)];
+        expect(buildDesign(sample, C1Presentation.regressors as any, ["judgmentIncentiveRatio"], "metric:recovery").points.length).toBe(2);
+    });
+
+    it("fits a metric share above on counts of the org configs that reported it", () => {
+        // recovered share falls with the judgment ÷ incentive ratio
+        const sample = Array.from({ length: 40 }, (_, i) => {
+            const p = designPoint(i + 1);
+            const ratio = p.configuratorParams.gains.judgment / p.configuratorParams.gains.incentive;
+            const share = Math.min(0.95, Math.max(0.05, 1 - ratio / 6 + ((i * 13) % 7) / 50));
+            return { ...p, metrics: { recovery: { mean: share, sd: 0.1, orgConfigs: 20, aboveShare: Math.round(share * 20) / 20 } } };
+        });
+        const design = buildDesign(sample, C1Presentation.regressors as any, ["judgmentIncentiveRatio"], "metric:recovery:above");
+        const fit = fitOutcome(design, "metric:recovery:above");
+        expect(fit?.kind).toBe("proportion");
+        expect(fit!.terms[1].coefficient).toBeLessThan(0);
+        const csv = designPointsCsv(sample.slice(0, 1) as any, C1Presentation.regressors as any, C1Presentation as any);
+        expect(csv.split("\n")[0]).toContain("metric:recovery:above");
     });
 });

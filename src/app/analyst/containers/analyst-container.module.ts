@@ -4,9 +4,9 @@ import { RouterModule } from "@angular/router";
 import { MonitorContainerComponent } from "./monitor/monitor-container.component";
 import { FormsModule } from "@angular/forms";
 import { ExperimentCreateContainerComponent } from "./experiment/experiment-create-container.component";
+import { SimSetGridCreateContainerComponent } from "./sim-set/grid/sim-set-grid-create-container.component";
 import { ControlExperimentResultComponent } from "./experiment/control-experiment-result.component";
 import { SimSetSummaryComponent } from "./sim-set/summary/sim-set-summary.component";
-import { SimSetRangeCreateComponent } from "./sim-set/create/range/sim-set-range-create.component";
 import { SimSetGainsCreateComponent } from "./sim-set/create/gains/sim-set-gains-create.component";
 import { DesignPointIndexContainerComponent } from "./design-point/index/design-point-index-container.component";
 import { DesignPointViewContainerComponent } from "./design-point/view/design-point-view-container.component";
@@ -37,9 +37,9 @@ import { SimSetOrgConfigContainerComponent } from './sim-set/org-config/sim-set-
         SimSetOrgConfigContainerComponent,
         MonitorContainerComponent,
         ExperimentCreateContainerComponent,
+        SimSetGridCreateContainerComponent,
         ControlExperimentResultComponent,
         SimSetSummaryComponent,
-        SimSetRangeCreateComponent,
         SimSetGainsCreateComponent,
         DesignPointIndexContainerComponent,
         DesignPointViewContainerComponent

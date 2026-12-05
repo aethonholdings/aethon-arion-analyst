@@ -1,15 +1,18 @@
 import { Component, ChangeDetectionStrategy, Input, OnChanges } from "@angular/core";
 import { Router } from "@angular/router";
 import { SimSetDTO } from "aethon-arion-pipeline";
-import { C1_GAIN_IDS } from "aethon-arion-c1";
-import { AnalystService, MatrixPinDTO } from "src/app/analyst/services/analyst.service";
+import { AnalystService, DrawPinDTO } from "src/app/analyst/services/analyst.service";
 import { ModelService } from "src/app/analyst/services/model.service";
-import { fixedValues, gainsSimSetFor } from "src/app/analyst/functions/gains-pin";
+import { drawPinSimSetFor, fixedValues, rescalingParametersOf } from "src/app/analyst/functions/draw-pin";
+import { parameterLabel } from "src/app/analyst/functions/presentation";
+import { modelViews } from "src/app/analyst/components/models/model-views";
 
 /**
- * The "Optimise gains" form (/sim-set/create?pinOrgConfig=<id>): a gradient ascent SimSet that changes only the gains
- * of one org config, on its own random matrices (fixed by its matrixSeed); every other setting is the org config's
- * and locked. Each design point then runs that one organisation, its matrices scaled by the point's gains.
+ * The fixed-draws form (/sim-set/create?pinOrgConfig=<id>), for any model whose configurator can fix its draws: a
+ * gradient ascent SimSet that changes only the parameters that rescale one org config's random draws (C1: the gains),
+ * on those draws (fixed by its drawSeed); every other setting is the org config's and locked. Each design point then
+ * runs that one organisation, its draws rescaled. The parameter space editor is the model's own view
+ * (ModelViews.gradientAscentParams), with a plain range table for models without one.
  */
 @Component({
     standalone: false,
@@ -19,7 +22,12 @@ import { fixedValues, gainsSimSetFor } from "src/app/analyst/functions/gains-pin
 })
 export class SimSetGainsCreateComponent implements OnChanges {
     @Input() orgConfigId!: number;
-    pin: MatrixPinDTO | null = null;
+    pin: DrawPinDTO | null = null;
+    rescaling: string[] = [];
+    modelViews = modelViews;
+    onParametersChange = (parameters: any) => {
+        if (this.simSet) this.simSet.optimiserParams = parameters;
+    };
     simSet: SimSetDTO | null = null;
     loading: boolean = false;
     loadError: string | null = null;
@@ -38,7 +46,7 @@ export class SimSetGainsCreateComponent implements OnChanges {
         if (this.orgConfigId === undefined || this.orgConfigId === null) return;
         this.loading = true;
         this.loadError = null;
-        this.analystService.getOrgConfigMatrixPin$(this.orgConfigId).subscribe({
+        this.analystService.getOrgConfigDrawPin$(this.orgConfigId).subscribe({
             next: (pin) => this.setPin(pin),
             error: (error) => {
                 this.loading = false;
@@ -47,15 +55,36 @@ export class SimSetGainsCreateComponent implements OnChanges {
         });
     }
 
-    /** Builds the form from the server's answer (the SimSet only when the matrices can be fixed). */
-    setPin(pin: MatrixPinDTO): void {
+    /** Builds the form from the server's answer (the SimSet only when the draws can be fixed). */
+    setPin(pin: DrawPinDTO): void {
         this.loading = false;
         this.pin = pin;
-        this.simSet = pin.pinnable ? gainsSimSetFor(pin) : null;
-        if (this.simSet) {
-            this.lockedValues = fixedValues(this.simSet);
-            this.locked = Object.keys(this.lockedValues).filter((id) => !C1_GAIN_IDS.includes(id));
+        this.rescaling = rescalingParametersOf(pin);
+        this.simSet = null;
+        if (!pin.pinnable) return;
+        try {
+            this.simSet = drawPinSimSetFor(pin);
+        } catch (error) {
+            this.loadError = (error as Error).message;
+            return;
         }
+        this.lockedValues = fixedValues(this.simSet);
+        this.locked = Object.keys(this.lockedValues).filter((id) => !this.rescaling.includes(id));
+    }
+
+    /** "Influence gain, Judgment gain and Incentive gain" */
+    rescalingLabels(): string {
+        const labels = this.rescaling.map((id) => parameterLabel(this.pin?.modelName, id));
+        return labels.length > 1 ? `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}` : labels.join("");
+    }
+
+    /** The optimised entries of the parameter space (the plain editor for models without their own). */
+    optimised(): any[] {
+        return ((this.simSet?.optimiserParams as any)?.parameterSpace ?? []).filter((p: any) => p.domain.optimise);
+    }
+
+    label(id: string): string {
+        return parameterLabel(this.pin?.modelName, id);
     }
 
     /** Problems with the SimSet by the optimiser's own rules (empty when valid). */

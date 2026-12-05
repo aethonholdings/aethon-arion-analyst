@@ -1,0 +1,62 @@
+<arion-breadcrumbs [breadcrumbs]="breadcrumbs"></arion-breadcrumbs>
+<h2>Parameter grid</h2>
+<p class="opacity-70 mb-6 max-w-3xl">
+    One SimSet per combination of the values below; every other setting is the template SimSet's. Use it, for example, to
+    run a paired experiment across organisation parameters and compare the response on the Design points page.
+</p>
+
+<div *ngIf="error" class="alert alert-error mb-4">{{ error }}</div>
+
+<ng-container *ngIf="template && !error">
+    <p class="text-sm opacity-70 mb-4">Template: {{ template.modelName }} · {{ template.optimiserName }} · "{{ template.description }}"</p>
+
+    <div class="grid gap-4 max-w-4xl">
+        <div *ngFor="let axis of axes; index as i" class="flex flex-wrap items-end gap-4">
+            <label class="form-control">
+                <span class="label-text">Parameter {{ i + 1 }}</span>
+                <select class="select select-bordered select-sm" [name]="'axis-' + i" [(ngModel)]="axis.id" (ngModelChange)="onParameterChange(axis)">
+                    <option *ngFor="let p of parameters" [value]="p.id">{{ p.label }}</option>
+                </select>
+            </label>
+            <label class="form-control grow">
+                <span class="label-text">Values, comma-separated <span class="opacity-60">(template: {{ templateValue(axis.id) }})</span></span>
+                <input class="input input-bordered input-sm" [name]="'values-' + i" [(ngModel)]="axis.text" />
+            </label>
+            <button class="btn btn-sm btn-ghost" (click)="removeAxis(i)" title="Remove this parameter">Remove</button>
+        </div>
+        <div class="flex gap-4 items-end">
+            <button class="btn btn-sm" [disabled]="axes.length >= maxAxes" (click)="addAxis()">Add parameter</button>
+            <label class="form-control">
+                <span class="label-text">Name prefix</span>
+                <input class="input input-bordered input-sm w-80" name="prefix" [(ngModel)]="prefix" />
+            </label>
+        </div>
+    </div>
+
+    <div class="divider">{{ cells.length }} SimSet{{ cells.length === 1 ? "" : "s" }}</div>
+    <table *ngIf="cells.length > 0" class="table table-xs max-w-3xl">
+        <thead><tr><th>#</th><th>Name</th></tr></thead>
+        <tbody>
+            <tr *ngFor="let c of cells; index as i"><td>{{ i + 1 }}</td><td>{{ c.name }}</td></tr>
+        </tbody>
+    </table>
+
+    <ul *ngIf="problems().length > 0" class="text-error text-sm list-disc ml-5 mt-4">
+        <li *ngFor="let p of problems()">{{ p }}</li>
+    </ul>
+    <div *ngIf="errors.length > 0" class="alert alert-error mt-6" role="alert">
+        <ul><li *ngFor="let e of errors">{{ e }}</li></ul>
+    </div>
+    <div *ngIf="progress as p" class="mt-6" role="status">
+        <div class="flex items-center gap-3 text-sm mb-1">
+            <span class="loading loading-spinner loading-sm"></span>
+            <span>Creating {{ p.done + 1 > p.total ? p.total : p.done + 1 }} of {{ p.total }}: {{ p.current }}</span>
+        </div>
+        <progress class="progress progress-success w-full" [value]="p.done" [max]="p.total"></progress>
+    </div>
+    <div class="mt-6 flex justify-end">
+        <button class="btn btn-success" [disabled]="creating || problems().length > 0" (click)="create()">
+            {{ creating ? "Creating…" : "Create " + cells.length + " SimSet" + (cells.length === 1 ? "" : "s") }}
+        </button>
+    </div>
+</ng-container>

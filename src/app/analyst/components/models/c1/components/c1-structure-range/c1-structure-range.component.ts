@@ -6,19 +6,19 @@ import { catchError, concatMap, defer, from, map, of, toArray } from "rxjs";
 import { AnalystService } from "src/app/analyst/services/analyst.service";
 import { ModelService } from "src/app/analyst/services/model.service";
 import { c1GradientAscentDefaultOptimiserParams } from "src/app/analyst/components/models/c1/constants/analyst-c1.constants";
-import { combinations, MAX_AGENTS, nameFor, simSetFor, StructureCombination, StructureRange } from "src/app/analyst/functions/structure-range";
+import { combinations, MAX_AGENTS, nameFor, simSetFor, StructureCombination, StructureRange } from "src/app/analyst/components/models/c1/functions/structure-range";
 
 /**
- * The "Spans × layers set" form: one gradient ascent SimSet per combination of spans and layers in a range, every
+ * C1's series form on the SimSet create page (ModelViews.simSetSeries), the "Spans × layers set": one gradient ascent SimSet per combination of spans and layers in a range, every
  * other setting shared, each named by its spans and layers. Combinations above MAX_AGENTS are not created.
  */
 @Component({
     standalone: false,
-    selector: "arion-sim-set-range-create",
-    templateUrl: "./sim-set-range-create.component.html",
+    selector: "arion-c1-structure-range",
+    templateUrl: "./c1-structure-range.component.html",
     changeDetection: ChangeDetectionStrategy.Eager
 })
-export class SimSetRangeCreateComponent {
+export class C1StructureRangeComponent {
     /** The shared settings (C1 gradient ascent); spans and layers in it are replaced per combination. */
     simSet: SimSetDTO = {
         modelName: C1ModelName,

@@ -1,6 +1,6 @@
 import { Component, Input, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { OrgConfigDTO } from "aethon-arion-pipeline";
-import { ModelNames } from "src/app/analyst/constants/analyst.constants";
+import { modelViews } from "src/app/analyst/components/models/model-views";
 
 @Component({
     standalone: false,
@@ -11,7 +11,7 @@ import { ModelNames } from "src/app/analyst/constants/analyst.constants";
 })
 export class ReportingComponent implements OnInit {
     @Input() orgConfig!: OrgConfigDTO;
-    modelNames = ModelNames;
+    modelViews = modelViews;
     modelName: string | undefined;
 
     ngOnInit() {

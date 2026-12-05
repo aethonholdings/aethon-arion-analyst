@@ -2,8 +2,12 @@ import { ModelPresentation, RegressorPresentation, regressorValue } from "aethon
 import { aggregatedLogistic, FitTerm, LinearFit, LogisticFit, spearman, varianceInflation, weightedLeastSquares } from "./regression";
 import { DesignPointDTO } from "../services/analyst.service";
 
-/** The outcomes of a design point the Drivers panel can explain. */
-export type DesignPointOutcome = "failingShare" | "workingShare" | "meanShare" | "sdShare";
+/**
+ * An outcome of a design point the Drivers panel can explain: a performance outcome ("failingShare", "workingShare",
+ * "meanShare", "sdShare"), or one of the model's metrics (ModelPresentation.metrics): "metric:<id>" for its mean over
+ * the org configs, "metric:<id>:above" for the share of org configs at or above its threshold.
+ */
+export type DesignPointOutcome = string;
 
 export interface OutcomeDefinition {
     id: DesignPointOutcome;
@@ -11,16 +15,60 @@ export interface OutcomeDefinition {
     /** proportion: a share of org configs (logistic regression on counts); continuous: least squares weighted by org configs. */
     kind: "proportion" | "continuous";
     description: string;
+    /** Values are shares (shown as percentages). */
+    percent: boolean;
 }
 
 export const OUTCOMES: OutcomeDefinition[] = [
-    { id: "failingShare", label: "Failing share", kind: "proportion", description: "Share of org configs below the failing threshold of the performance ceiling" },
-    { id: "workingShare", label: "Working share", kind: "proportion", description: "Share of org configs above the working threshold of the performance ceiling" },
-    { id: "meanShare", label: "Mean share of ceiling", kind: "continuous", description: "Mean performance of the org configs as a share of the performance ceiling" },
-    { id: "sdShare", label: "Spread between org configs", kind: "continuous", description: "Standard deviation between org configs, as a share of the ceiling" }
+    { id: "failingShare", label: "Failing share", kind: "proportion", percent: true, description: "Share of org configs below the failing threshold of the performance ceiling" },
+    { id: "workingShare", label: "Working share", kind: "proportion", percent: true, description: "Share of org configs above the working threshold of the performance ceiling" },
+    { id: "meanShare", label: "Mean share of ceiling", kind: "continuous", percent: true, description: "Mean performance of the org configs as a share of the performance ceiling" },
+    { id: "sdShare", label: "Spread between org configs", kind: "continuous", percent: true, description: "Standard deviation between org configs, as a share of the ceiling" }
 ];
 
-export const outcomeDefinition = (id: DesignPointOutcome): OutcomeDefinition => OUTCOMES.find((o) => o.id === id) as OutcomeDefinition;
+const METRIC_OUTCOME = /^metric:([^:]+)(:above)?$/;
+
+/** The outcomes for a model: the performance outcomes, then each declared metric's mean and, with a threshold, its share above. */
+export function outcomesFor(presentation: ModelPresentation | null): OutcomeDefinition[] {
+    const metrics: OutcomeDefinition[] = [];
+    for (const m of presentation?.metrics ?? []) {
+        metrics.push({ id: `metric:${m.id}`, label: m.label, kind: "continuous", percent: !!m.share, description: m.description ?? `Mean ${m.label} of the org configs` });
+        if (m.threshold) {
+            metrics.push({
+                id: `metric:${m.id}:above`,
+                label: m.threshold.label,
+                kind: "proportion",
+                percent: true,
+                description: `Share of org configs whose mean ${m.label.toLowerCase()} is at least ${m.share ? `${Math.round(100 * m.threshold.value)}%` : m.threshold.value}`
+            });
+        }
+    }
+    return [...OUTCOMES, ...metrics];
+}
+
+/** An outcome's definition; a metric outcome without the presentation at hand is labelled by its id. */
+export function outcomeDefinition(id: DesignPointOutcome, presentation: ModelPresentation | null = null): OutcomeDefinition {
+    const known = outcomesFor(presentation).find((o) => o.id === id);
+    if (known) return known;
+    const match = METRIC_OUTCOME.exec(id);
+    if (!match) throw new Error(`Unknown design point outcome ${id}`);
+    return match[2]
+        ? { id, label: `${match[1]} above threshold`, kind: "proportion", percent: true, description: `Share of org configs whose mean ${match[1]} is at or above its threshold` }
+        : { id, label: match[1], kind: "continuous", percent: false, description: `Mean ${match[1]} of the org configs` };
+}
+
+/** A design point's value of an outcome (null when it has none). */
+export function outcomeValue(point: DesignPointDTO, outcome: DesignPointOutcome): number | null {
+    const match = METRIC_OUTCOME.exec(outcome);
+    const v = match ? (match[2] ? point.metrics?.[match[1]]?.aboveShare : point.metrics?.[match[1]]?.mean) : (point as any)[outcome];
+    return v === null || v === undefined || !Number.isFinite(v) ? null : v;
+}
+
+/** The org configs behind a design point's outcome: the regression weight (and the trials of a proportion). */
+export function outcomeWeight(point: DesignPointDTO, outcome: DesignPointOutcome): number {
+    const match = METRIC_OUTCOME.exec(outcome);
+    return match ? point.metrics?.[match[1]]?.orgConfigs ?? 0 : point.orgConfigs;
+}
 
 /** Which design points the analysis uses. */
 export interface DesignPointFilter {
@@ -34,7 +82,6 @@ export function filterDesignPoints(points: DesignPointDTO[], filter: DesignPoint
         (p) =>
             p.modelName === filter.modelName &&
             p.orgConfigs >= filter.minOrgConfigs &&
-            p.ceiling !== null &&
             (filter.simSetId === null || p.simSets.some((s) => s.id === filter.simSetId))
     );
 }
@@ -81,8 +128,7 @@ export function buildDesign(
     const chosen = regressors.filter((r) => selected.includes(r.id));
     const numeric = chosen.filter((r) => r.transform !== "categorical");
     const usable = points.filter((p) => {
-        const y = (p as any)[outcome];
-        return y !== null && y !== undefined && Number.isFinite(y) && numeric.every((r) => Number.isFinite(transformedValue(r, p)));
+        return outcomeValue(p, outcome) !== null && outcomeWeight(p, outcome) > 0 && numeric.every((r) => Number.isFinite(transformedValue(r, p)));
     });
     const dropped: { label: string; reason: string }[] = [];
     const columns: DesignColumn[] = [];
@@ -190,16 +236,16 @@ export interface OutcomeFit {
 /** Fits an outcome: logistic on counts (proportion outcomes) or least squares weighted by org configs. Null when singular. */
 export function fitOutcome(design: DesignMatrix, outcome: DesignPointOutcome): OutcomeFit | null {
     const kind = outcomeDefinition(outcome).kind;
-    const m = design.points.map((p) => p.orgConfigs);
+    const m = design.points.map((p) => outcomeWeight(p, outcome));
     const names = design.columns.map((c) => c.label);
     const X = design.X.length > 0 && design.X[0].length === 0 ? design.X.map(() => []) : design.X;
     if (kind === "proportion") {
-        const k = design.points.map((p, i) => Math.round(((p as any)[outcome] as number) * m[i]));
+        const k = design.points.map((p, i) => Math.round((outcomeValue(p, outcome) as number) * m[i]));
         const fit = aggregatedLogistic(X, k, m, names);
         if (!fit) return null;
         return { kind, linear: null, logistic: fit, terms: fit.terms, r2: fit.pseudoR2, pValue: fit.lrPValue, converged: fit.converged, separated: fit.separated };
     }
-    const y = design.points.map((p) => (p as any)[outcome] as number);
+    const y = design.points.map((p) => outcomeValue(p, outcome) as number);
     const fit = weightedLeastSquares(X, y, m, names);
     if (!fit) return null;
     return { kind, linear: fit, logistic: null, terms: fit.terms, r2: fit.r2, pValue: fit.fPValue, converged: true, separated: false };
@@ -244,7 +290,7 @@ export function univariate(points: DesignPointDTO[], regressors: RegressorPresen
             if (!fit.converged || fit.separated) row.note = "the outcome separates (nearly) perfectly on this variable: slope and p unreliable";
             if (r.transform !== "categorical") {
                 row.slope = fit.terms[1] ?? null;
-                const s = spearman(design.X.map((x) => x[0]), design.points.map((p) => (p as any)[outcome] as number));
+                const s = spearman(design.X.map((x) => x[0]), design.points.map((p) => outcomeValue(p, outcome) as number));
                 row.rho = s?.rho ?? null;
                 row.rhoPValue = s?.pValue ?? null;
             }
@@ -293,7 +339,7 @@ export function multiple(
     else if (!fit.converged || fit.separated) {
         warnings.push("Some design points are fitted at a probability of (nearly) 0 or 1: the variables separate the outcome (nearly) perfectly, so coefficients and p-values are unreliable. Narrow the design points (e.g. one SimSet) or use another outcome.");
     }
-    if (outcomeDefinition(outcome).kind === "proportion" && design.points.every((x) => ((x as any)[outcome] ?? 0) === 0)) {
+    if (outcomeDefinition(outcome).kind === "proportion" && design.points.every((x) => (outcomeValue(x, outcome) ?? 0) === 0)) {
         warnings.push("No design point has any org configs in this group.");
     }
     return { design, fit, vif, warnings };
@@ -305,12 +351,13 @@ export function regressorsOf(presentation: ModelPresentation | null): RegressorP
 }
 
 /** The design points as CSV: identifiers, the regression variables' raw values and the outcomes. */
-export function designPointsCsv(points: DesignPointDTO[], regressors: RegressorPresentation[]): string {
+export function designPointsCsv(points: DesignPointDTO[], regressors: RegressorPresentation[], presentation: ModelPresentation | null = null): string {
+    const metricOutcomes = outcomesFor(presentation).filter((o) => o.id.startsWith("metric:"));
     const quote = (v: any) => {
         const s = v === null || v === undefined ? "" : String(v);
         return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
-    const header = ["designPoint", "simSets", "agents", ...regressors.filter((r) => r.id !== "agents").map((r) => r.id), "orgConfigs", "runs", "meanShare", "sdShare", "failingShare", "workingShare", "converged"];
+    const header = ["designPoint", "simSets", "agents", ...regressors.filter((r) => r.id !== "agents").map((r) => r.id), "orgConfigs", "runs", "meanShare", "sdShare", "failingShare", "workingShare", ...metricOutcomes.map((o) => o.id), "converged"];
     const lines = points.map((p) =>
         [
             p.id,
@@ -323,6 +370,7 @@ export function designPointsCsv(points: DesignPointDTO[], regressors: RegressorP
             p.sdShare,
             p.failingShare,
             p.workingShare,
+            ...metricOutcomes.map((o) => outcomeValue(p, o.id)),
             p.converged
         ]
             .map(quote)

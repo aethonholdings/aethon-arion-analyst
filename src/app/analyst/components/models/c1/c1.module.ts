@@ -12,6 +12,7 @@ import { C1OptimiserStateComponent } from "./components/c1-optimiser-state/c1-op
 import { C1SimSetComponent } from "./components/c1-sim-set/c1-sim-set.component";
 import { C1Service } from "./services/c1.service";
 import { C1GradientAscentOptimiserParamsComponent } from './components/c1-gradient-ascent-optimiser-params/c1-gradient-ascent-optimiser-params.component';
+import { C1StructureRangeComponent } from './components/c1-structure-range/c1-structure-range.component';
 
 @NgModule({
     declarations: [
@@ -23,7 +24,8 @@ import { C1GradientAscentOptimiserParamsComponent } from './components/c1-gradie
         C1OptimiserStateTransitionsComponent,
         C1OptimiserStateComponent,
         C1SimSetComponent,
-        C1GradientAscentOptimiserParamsComponent
+        C1GradientAscentOptimiserParamsComponent,
+        C1StructureRangeComponent
     ],
     providers: [C1Service],
     imports: [CommonModule, FormsModule, WidgetsModule],
@@ -36,7 +38,8 @@ import { C1GradientAscentOptimiserParamsComponent } from './components/c1-gradie
         C1OptimiserStateTransitionsComponent,
         C1OptimiserStateComponent,
         C1SimSetComponent,
-        C1GradientAscentOptimiserParamsComponent
+        C1GradientAscentOptimiserParamsComponent,
+        C1StructureRangeComponent
     ]
 })
 export class C1Module {}

@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, OnChanges, Output, ChangeDetectionStrategy } from "@angular/core";
 import { Router } from "@angular/router";
-import { C1ModelName } from "aethon-arion-c1";
+import { modelViews } from "src/app/analyst/components/models/model-views";
 import { ConfiguratorParamData, OptimiserStateDTO, StateType } from "aethon-arion-pipeline";
 import { OrgConfigTableRow, SimConfigClickEvent } from "../../org-config/views/table/org-config-table.component";
 
@@ -14,7 +14,7 @@ import { OrgConfigTableRow, SimConfigClickEvent } from "../../org-config/views/t
 export class OptimiserStateViewComponent implements OnChanges {
     @Input() optimiserState!: OptimiserStateDTO<ConfiguratorParamData>;
     @Output() optimiserStateChange = new EventEmitter<OptimiserStateDTO<ConfiguratorParamData>>();
-    c1ModelName = C1ModelName;
+    modelViews = modelViews;
     orgConfigId?: number;
     activeTab: string = "gradient-table";
     orgConfigRows: OrgConfigTableRow[] = [];

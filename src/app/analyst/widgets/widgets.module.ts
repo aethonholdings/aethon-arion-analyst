@@ -17,11 +17,12 @@ import { BreadcrumbsComponent } from './breadcrumbs/breadcrumbs.component';
 import { RouterModule } from "@angular/router";
 import { BaseChartDirective, provideCharts, withDefaultRegisterables } from "ng2-charts";
 import { HistogramComponent } from "./histogram/histogram.component";
+import { ModelViewDirective } from "./model-view/model-view.directive";
 
 @NgModule({
     declarations: [StatusIndicatorComponent, PaginationComponent, PivotTableComponent, RegressionComponent, DomainComponent, BreadcrumbsComponent, HistogramComponent, LineChartComponent, StepProgressComponent, ScatterChartComponent],
-    imports: [CommonModule, MatrixModule, GraphModule, FormsModule, RouterModule, BaseChartDirective],
+    imports: [CommonModule, MatrixModule, GraphModule, FormsModule, RouterModule, BaseChartDirective, ModelViewDirective],
     providers: [provideCharts(withDefaultRegisterables())],
-    exports: [MatrixComponent, GraphComponent, StatusIndicatorComponent, PaginationComponent, PivotTableComponent, DomainComponent, BreadcrumbsComponent, HistogramComponent, LineChartComponent, StepProgressComponent, ScatterChartComponent]
+    exports: [MatrixComponent, GraphComponent, StatusIndicatorComponent, PaginationComponent, PivotTableComponent, DomainComponent, BreadcrumbsComponent, HistogramComponent, LineChartComponent, StepProgressComponent, ScatterChartComponent, ModelViewDirective]
 })
 export class WidgetsModule {}

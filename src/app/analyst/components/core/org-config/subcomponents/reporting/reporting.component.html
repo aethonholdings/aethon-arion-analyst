@@ -1,1 +1,1 @@
-<arion-c1-reporting *ngIf="modelName === modelNames.C1" [reportingDTO]="orgConfig.reporting"></arion-c1-reporting>
+<ng-container *arionModelView="modelViews(orgConfig.configuratorParams.modelName).reporting; inputs: { reportingDTO: orgConfig.reporting }"></ng-container>

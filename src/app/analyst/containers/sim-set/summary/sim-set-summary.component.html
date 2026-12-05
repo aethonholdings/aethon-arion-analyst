@@ -45,12 +45,12 @@
         </p>
     </div>
 
-    <!-- outcome: control experiment -->
+    <!-- outcome: paired experiment -->
     <div *ngIf="kind === 'control-experiment'">
         <div class="divider my-0">Outcome</div>
         <ng-container *ngIf="experiment as e; else pending">
             <p class="text-sm">
-                Effect of the board's control step (test − control): <b>{{ e.delta > 0 ? "+" : "" }}{{ e.delta | number: "1.2-2" }}</b>
+                Effect of {{ interventionLabel }} (treatment − control): <b>{{ e.delta > 0 ? "+" : "" }}{{ e.delta | number: "1.2-2" }}</b>
                 ± {{ e.standardError | number: "1.2-2" }} (95% interval {{ e.ci95[0] | number: "1.2-2" }} to {{ e.ci95[1] | number: "1.2-2" }}),
                 over {{ e.pairs }} paired org configs;
                 {{ e.significant ? "the interval excludes 0." : "the interval includes 0: no detectable effect." }}

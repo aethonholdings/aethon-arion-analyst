@@ -3,6 +3,8 @@
     <div class="flex justify-between items-baseline">
         <h2>SimSet {{ simSetRefresh.id }}</h2>
         <div class="flex items-center gap-4">
+            <a class="btn btn-sm btn-outline" [routerLink]="['/sim-set/grid']" [queryParams]="{ from: simSetRefresh.id }"
+                title="Create one SimSet per combination of parameter values, with this SimSet's other settings">Parameter grid</a>
             <div class="text-sm opacity-70">
                 <span *ngIf="!refreshing && !finished">Checking for changes in {{ secondsUntilRefresh }}s</span>
                 <span *ngIf="!refreshing && finished">Finished: no automatic refresh</span>

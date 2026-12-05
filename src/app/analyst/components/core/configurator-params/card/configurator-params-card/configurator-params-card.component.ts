@@ -1,6 +1,6 @@
 import { Component, Input, ChangeDetectionStrategy } from "@angular/core";
 import { ConfiguratorParamData, ConfiguratorParamsDTO } from "aethon-arion-pipeline";
-import { ModelNames } from "src/app/analyst/constants/analyst.constants";
+import { modelViews } from "src/app/analyst/components/models/model-views";
 
 @Component({
     standalone: false,
@@ -11,5 +11,5 @@ import { ModelNames } from "src/app/analyst/constants/analyst.constants";
 })
 export class ConfiguratorParamsCardComponent<T extends ConfiguratorParamData> {
     @Input() configuratorParamsDTO!: ConfiguratorParamsDTO<T>;
-    modelNames = ModelNames;
+    modelViews = modelViews;
 }
