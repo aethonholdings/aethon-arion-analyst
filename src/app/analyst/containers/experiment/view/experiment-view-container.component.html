@@ -1,0 +1,129 @@
+<arion-breadcrumbs [breadcrumbs]="breadcrumbs"></arion-breadcrumbs>
+<div *ngIf="error" class="alert alert-error my-4" role="alert">{{ error }}</div>
+
+<ng-container *ngIf="experiment as e">
+    <div class="flex justify-between items-baseline gap-4">
+        <h2>{{ e.name }}</h2>
+        <div class="flex gap-2">
+            <button class="btn btn-sm btn-ghost" (click)="rename()">Rename</button>
+            <button class="btn btn-sm" [disabled]="busy" (click)="duplicate()">Duplicate</button>
+            <button class="btn btn-sm btn-error btn-outline" [disabled]="busy" (click)="delete()">Delete</button>
+        </div>
+    </div>
+    <p *ngIf="e.description" class="opacity-80">{{ e.description }}</p>
+    <div class="flex flex-wrap gap-x-8 gap-y-2 text-sm my-3" data-testid="experiment-summary">
+        <span><span class="opacity-60">Type</span> {{ typeLabel || e.type }}</span>
+        <span><span class="opacity-60">Model</span> {{ e.modelName }}</span>
+        <span><span class="opacity-60">State</span> <span class="badge badge-sm ml-1" [class.badge-success]="e.state === 'completed'" [class.badge-info]="e.state === 'running'" [class.badge-error]="e.state === 'failed'">{{ e.state }}</span></span>
+        <span><span class="opacity-60">Created</span> {{ e.createdAt | date: "yyyy-MM-dd HH:mm" }}</span>
+        <span *ngIf="e.parentExperimentId"><span class="opacity-60">From</span> <a class="link" [routerLink]="['/experiment', e.parentExperimentId]">experiment {{ e.parentExperimentId }}</a></span>
+    </div>
+    <div *ngIf="e.progress as p" class="flex items-center gap-4 text-sm mb-4">
+        <progress class="progress progress-primary w-64" [value]="done() * 100" max="100"></progress>
+        <span>{{ p.completed }} of {{ p.simSets }} SimSets completed<ng-container *ngIf="p.running"> · {{ p.running }} running</ng-container><ng-container *ngIf="p.pending"> · {{ p.pending }} pending</ng-container><ng-container *ngIf="p.failed"> · {{ p.failed }} failed</ng-container></span>
+        <span class="opacity-70">{{ p.runsDone | number }} runs done<ng-container *ngIf="p.runsPending"> · about {{ p.runsPending | number }} to go</ng-container></span>
+    </div>
+
+    <div role="tablist" class="tabs tabs-bordered mb-4">
+        <a role="tab" class="tab" [class.tab-active]="tab === 'simSets'" (click)="select('simSets')">SimSets ({{ e.simSets?.length ?? 0 }})</a>
+        <a role="tab" class="tab" [class.tab-active]="tab === 'results'" (click)="select('results')">Results</a>
+        <a role="tab" class="tab" [class.tab-active]="tab === 'params'" (click)="select('params')">Parameters</a>
+    </div>
+
+    <table *ngIf="tab === 'simSets'" class="table table-sm" data-testid="experiment-simsets">
+        <thead>
+            <tr>
+                <th>SimSet</th>
+                <th *ngFor="let k of keys">{{ k }}</th>
+                <th>State</th>
+                <th>Description</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr *ngFor="let s of e.simSets" class="hover">
+                <td><a class="link" [routerLink]="['/sim-set', s.id]">{{ s.id }}</a></td>
+                <td *ngFor="let k of keys">{{ format(s.cell?.[k]) }}</td>
+                <td><span class="badge badge-sm" [class.badge-success]="s.state === 'completed'" [class.badge-info]="s.state === 'running'" [class.badge-error]="s.state === 'failed'">{{ s.state }}</span></td>
+                <td class="text-xs opacity-80">{{ s.description }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <ng-container *ngIf="tab === 'results'">
+        <div *ngIf="resultsLoading" class="flex items-center gap-3 my-6 opacity-70"><span class="loading loading-spinner loading-sm"></span> Loading results…</div>
+        <ng-container *ngIf="!resultsLoading">
+            <p class="text-sm opacity-70 max-w-4xl">
+                Each SimSet's latest step. Shares are of the performance ceiling (failing below 10%, working above 80%), over
+                the org configs of the step's design points; a paired experiment's arms are shown separately and its effect is
+                the paired difference, treatment minus control.
+            </p>
+            <div class="flex flex-wrap items-end gap-4 my-4">
+                <div *ngIf="keys.length > 0" class="form-control">
+                    <label class="label-text font-medium mb-1" for="pv-measure">Measure</label>
+                    <select id="pv-measure" class="select select-bordered select-sm" [(ngModel)]="measure" (ngModelChange)="pivotChanged()">
+                        <option *ngFor="let m of measures" [ngValue]="m.id">{{ m.label }}</option>
+                    </select>
+                </div>
+                <div *ngIf="keys.length > 0" class="form-control">
+                    <label class="label-text font-medium mb-1" for="pv-row">Rows</label>
+                    <select id="pv-row" class="select select-bordered select-sm" [(ngModel)]="rowKey" (ngModelChange)="pivotChanged()">
+                        <option *ngFor="let k of keys" [ngValue]="k">{{ k }}</option>
+                    </select>
+                </div>
+                <div *ngIf="keys.length > 1" class="form-control">
+                    <label class="label-text font-medium mb-1" for="pv-col">Columns</label>
+                    <select id="pv-col" class="select select-bordered select-sm" [(ngModel)]="colKey" (ngModelChange)="pivotChanged()">
+                        <option [ngValue]="null">None</option>
+                        <option *ngFor="let k of keys" [ngValue]="k">{{ k }}</option>
+                    </select>
+                </div>
+                <button class="btn btn-sm btn-ghost" (click)="loadResults()">Refresh</button>
+                <button class="btn btn-sm btn-ghost" [disabled]="rows.length === 0" (click)="downloadCsv()">Download CSV</button>
+            </div>
+
+            <div *ngIf="table as t" class="overflow-x-auto mb-8" data-testid="experiment-heatmap">
+                <table class="table table-xs w-auto">
+                    <thead>
+                        <tr>
+                            <th>{{ rowKey }} ↓ <ng-container *ngIf="colKey && colKey !== rowKey">· {{ colKey }} →</ng-container></th>
+                            <th *ngFor="let c of t.colValues" class="text-right">{{ colKey && colKey !== rowKey ? format(c) : measureLabel(measure) }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let r of t.rowValues; let i = index">
+                            <th>{{ format(r) }}</th>
+                            <td *ngFor="let v of t.cells[i]" class="text-right tabular-nums" [style.background]="heat(v)">{{ pivotText(v) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="text-xs opacity-60 mt-1">Several SimSets with the same row and column values are averaged.</p>
+            </div>
+            <p *ngIf="keys.length === 0 && rows.length > 0" class="text-sm opacity-70">One setting for all SimSets: the table below has every measure.</p>
+
+            <div class="overflow-x-auto">
+                <table class="table table-xs" data-testid="experiment-results">
+                    <thead>
+                        <tr>
+                            <th>SimSet</th>
+                            <th *ngFor="let k of keys">{{ k }}</th>
+                            <th>State</th>
+                            <th>Step</th>
+                            <th *ngFor="let m of measures" class="text-right">{{ m.label }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let r of rows" class="hover">
+                            <td><a class="link" [routerLink]="['/sim-set', r.id]">{{ r.id }}</a></td>
+                            <td *ngFor="let k of keys">{{ format(r.cell?.[k]) }}</td>
+                            <td>{{ r.state }}</td>
+                            <td>{{ r.latestStep?.stepCount ?? "-" }}</td>
+                            <td *ngFor="let m of measures" class="text-right tabular-nums">{{ value(r, m) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </ng-container>
+    </ng-container>
+
+    <pre *ngIf="tab === 'params'" class="bg-base-200 p-4 rounded text-xs overflow-auto max-h-[70vh]">{{ paramsText() }}</pre>
+</ng-container>

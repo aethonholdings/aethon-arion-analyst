@@ -43,12 +43,12 @@ export class SimSetIndexContainerComponent implements OnInit {
     }
 
     cloneSimSet(id: number): void {
-        this.router.navigate(["/sim-set", "create"], {
+        this.router.navigate(["/experiment/new/gradient-ascent"], {
             queryParams: { cloneId: id }
         });
     }
 
     createSimSim(): void {
-        this.router.navigate(["/sim-set", "create"]);
+        this.router.navigate(["/experiment/new"]);
     }
 }

@@ -96,6 +96,9 @@ export class SimSetViewContainerComponent implements OnInit, OnDestroy {
             this.spinnerService.show();
             return this.analystService.getSimSetSummary$(this.simSetId).pipe(
                 tap((simSet) => {
+                    // a SimSet of an experiment: the experiment in the breadcrumbs
+                    const experimentId = (simSet as any).experimentId;
+                    if (experimentId) this.breadcrumbs = [{ label: "Experiments", route: ["/experiment"] }, { label: `Experiment ${experimentId}`, route: ["/experiment", String(experimentId)] }, { label: `SimSet ${this.simSetId}` }];
                     this.loadedVersion = simSet.version ?? null;
                     this.finished = simSet.state === "completed" || simSet.state === "failed";
                 }),

@@ -2,6 +2,9 @@ import { Injectable } from "@angular/core";
 import {
     ConfiguratorParamData,
     ConfiguratorParamsDTO,
+    ExperimentCreateDTO,
+    ExperimentDTO,
+    ExperimentPreview,
     OptimiserStateDTO,
     OrgConfigDTO,
     ResultDTO,
@@ -244,6 +247,31 @@ export interface DesignPointViewDTO extends DesignPointDTO {
     }[];
 }
 
+/** An experiment type the model offers (GET /experiment/types). */
+export interface ExperimentTypeDTO {
+    id: string;
+    label: string;
+    description: string;
+    category: string;
+    defaults: any | null;
+}
+
+/** One SimSet's outcome within an experiment (GET /experiment/:id/results). */
+export interface ExperimentResultSimSetDTO {
+    id: number;
+    description: string;
+    state: string;
+    optimiserName: string;
+    cell: { [key: string]: any } | null;
+    latestStep: { optimiserStateId: number; stepCount: number; status: string; performance: number | null; result: any | null } | null;
+    designPoints: (DesignPointDTO & { role: string | null })[];
+}
+
+export interface ExperimentResultsDTO {
+    experiment: ExperimentDTO;
+    simSets: ExperimentResultSimSetDTO[];
+}
+
 export interface OrgConfigSummaryDTO {
     agentCount: number;
     orgConfigCount: number;
@@ -421,6 +449,50 @@ export class AnalystService {
     /** The seed and settings to vary one org config's rescaling parameters on its own draws (see DrawPinDTO). */
     getOrgConfigDrawPin$(id: number): Observable<DrawPinDTO> {
         return this.apiService.request$<DrawPinDTO>("OrgConfigController_drawPin", { params: { id } });
+    }
+
+    /** The model's experiment types with their default parameters. */
+    getExperimentTypes$(model: string): Observable<ExperimentTypeDTO[]> {
+        return this.apiService.request$<ExperimentTypeDTO[]>("ExperimentController_types", { query: { model } as any });
+    }
+
+    /** Experiments, newest first, with state and progress. */
+    getExperiments$(query: { modelName?: string; type?: string } = {}): Observable<ExperimentDTO[]> {
+        return this.apiService.request$<ExperimentDTO[]>("ExperimentController_index", Object.keys(query).length ? { query: query as any } : {});
+    }
+
+    /** One experiment with its SimSets (each with its cell). */
+    getExperiment$(id: number): Observable<ExperimentDTO> {
+        return this.apiService.request$<ExperimentDTO>("ExperimentController_view", { params: { id } });
+    }
+
+    /** Each SimSet's latest step and that step's design points. */
+    getExperimentResults$(id: number): Observable<ExperimentResultsDTO> {
+        return this.apiService.request$<ExperimentResultsDTO>("ExperimentController_results", { params: { id } });
+    }
+
+    /** What creating the experiment would do (writes nothing). */
+    previewExperiment$(dto: ExperimentCreateDTO): Observable<ExperimentPreview> {
+        return this.apiService.request$<ExperimentPreview>("ExperimentController_preview", { body: dto });
+    }
+
+    /** Creates the experiment and all its SimSets in one transaction. */
+    createExperiment$(dto: ExperimentCreateDTO): Observable<ExperimentDTO> {
+        return this.apiService.request$<ExperimentDTO>("ExperimentController_create", { body: dto });
+    }
+
+    renameExperiment$(id: number, body: { name?: string; description?: string | null }): Observable<ExperimentDTO> {
+        return this.apiService.request$<ExperimentDTO>("ExperimentController_patch", { params: { id }, body });
+    }
+
+    /** A new experiment of the same type, linked to the original, with new or the original's parameters. */
+    duplicateExperiment$(id: number, body: { params?: any; name?: string; description?: string } = {}): Observable<ExperimentDTO> {
+        return this.apiService.request$<ExperimentDTO>("ExperimentController_duplicate", { params: { id }, body });
+    }
+
+    /** Deletes the experiment and its SimSets. */
+    deleteExperiment$(id: number): Observable<number> {
+        return this.apiService.request$<number>("ExperimentController_delete", { params: { id } });
     }
 
     /** Every design point of a model with its outcomes (GET /design-point). */

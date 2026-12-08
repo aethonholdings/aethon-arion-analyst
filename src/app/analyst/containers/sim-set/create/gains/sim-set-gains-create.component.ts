@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, Input, OnChanges } from "@angular/core";
+import { apiError } from "src/app/analyst/functions/experiments";
 import { Router } from "@angular/router";
 import { SimSetDTO } from "aethon-arion-pipeline";
 import { AnalystService, DrawPinDTO } from "src/app/analyst/services/analyst.service";
@@ -8,7 +9,7 @@ import { parameterLabel } from "src/app/analyst/functions/presentation";
 import { modelViews } from "src/app/analyst/components/models/model-views";
 
 /**
- * The fixed-draws form (/sim-set/create?pinOrgConfig=<id>), for any model whose configurator can fix its draws: a
+ * The fixed-draws form (/experiment/new/fixed-draws?pinOrgConfig=<id>), for any model whose configurator can fix its draws: a
  * gradient ascent SimSet that changes only the parameters that rescale one org config's random draws (C1: the gains),
  * on those draws (fixed by its drawSeed); every other setting is the org config's and locked. Each design point then
  * runs that one organisation, its draws rescaled. The parameter space editor is the model's own view
@@ -99,15 +100,18 @@ export class SimSetGainsCreateComponent implements OnChanges {
         this.errors = this.validate();
         if (this.errors.length > 0 || !this.simSet) return;
         this.creating = true;
-        this.analystService.createSimSet$(this.simSet).subscribe({
-            next: (created) => {
-                this.creating = false;
-                this.router.navigate(["/sim-set", created.id]);
-            },
-            error: (error) => {
-                this.creating = false;
-                this.errors = [error?.error?.error?.message || error?.message || "SimSet creation failed"];
-            }
-        });
+        const simSet = this.simSet;
+        this.analystService
+            .createExperiment$({ type: "fixed-draws", modelName: simSet.modelName, params: { simSet }, name: simSet.description || undefined })
+            .subscribe({
+                next: (e) => {
+                    this.creating = false;
+                    this.router.navigate(["/experiment", e.id]);
+                },
+                error: (error) => {
+                    this.creating = false;
+                    this.errors = [apiError(error)];
+                }
+            });
     }
 }

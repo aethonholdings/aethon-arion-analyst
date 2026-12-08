@@ -1,0 +1,58 @@
+<arion-breadcrumbs [breadcrumbs]="breadcrumbs"></arion-breadcrumbs>
+<div class="flex justify-between items-baseline">
+    <h2>Experiments</h2>
+    <a class="btn btn-sm btn-primary" routerLink="/experiment/new">New experiment</a>
+</div>
+<p class="text-sm opacity-70 max-w-4xl">
+    An experiment is one request that created a set of SimSets: an optimisation, a paired experiment, a parameter grid
+    or a study. Its state and progress come from its SimSets.
+</p>
+
+<div class="flex items-end gap-6 my-4">
+    <div class="form-control">
+        <label class="label-text font-medium mb-1" for="ex-model">Model</label>
+        <select id="ex-model" class="select select-bordered select-sm" [(ngModel)]="modelName" (ngModelChange)="load()">
+            <option [ngValue]="null">All</option>
+            <option *ngFor="let m of models" [ngValue]="m">{{ m }}</option>
+        </select>
+    </div>
+    <p class="text-sm opacity-70">{{ experiments.length }} experiments</p>
+</div>
+
+<div *ngIf="loading" class="flex items-center gap-3 my-6 opacity-70"><span class="loading loading-spinner loading-sm"></span> Loading experiments…</div>
+<div *ngIf="error" class="alert alert-error my-4" role="alert">{{ error }}</div>
+
+<table *ngIf="!loading && !error" class="table table-sm" data-testid="experiment-table">
+    <thead>
+        <tr>
+            <th>Id</th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Model</th>
+            <th>State</th>
+            <th class="text-right">SimSets</th>
+            <th>Progress</th>
+            <th class="text-right">Runs</th>
+            <th>Created</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr *ngFor="let e of experiments" class="hover">
+            <td><a class="link" [routerLink]="['/experiment', e.id]">{{ e.id }}</a></td>
+            <td><a class="link" [routerLink]="['/experiment', e.id]">{{ e.name }}</a></td>
+            <td>{{ labels[e.type] ?? e.type }}</td>
+            <td>{{ e.modelName }}</td>
+            <td><span class="badge badge-sm" [class.badge-success]="e.state === 'completed'" [class.badge-info]="e.state === 'running'" [class.badge-error]="e.state === 'failed'">{{ e.state }}</span></td>
+            <td class="text-right">{{ e.progress?.simSets }}</td>
+            <td class="min-w-40">
+                <progress class="progress progress-primary w-32" [value]="done(e) * 100" max="100"></progress>
+                <span class="text-xs opacity-70 ml-2">{{ e.progress?.completed }}/{{ e.progress?.simSets }}<ng-container *ngIf="e.progress?.failed"> · {{ e.progress?.failed }} failed</ng-container></span>
+            </td>
+            <td class="text-right">{{ e.progress?.runsDone | number }}</td>
+            <td class="text-xs opacity-70">{{ e.createdAt | date: "yyyy-MM-dd HH:mm" }}</td>
+        </tr>
+        <tr *ngIf="experiments.length === 0">
+            <td colspan="9" class="opacity-70">No experiments yet. SimSets created before experiments existed are listed under SimSets.</td>
+        </tr>
+    </tbody>
+</table>

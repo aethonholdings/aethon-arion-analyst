@@ -7,6 +7,7 @@ import { ModelService } from "src/app/analyst/services/model.service";
 import { Breadcrumb } from "src/app/analyst/widgets/breadcrumbs/breadcrumbs.component";
 import { modelViews } from "src/app/analyst/components/models/model-views";
 import { modelNames } from "src/app/analyst/functions/models";
+import { apiError } from "src/app/analyst/functions/experiments";
 
 @Component({
     standalone: false,
@@ -18,7 +19,7 @@ import { modelNames } from "src/app/analyst/functions/models";
 export class SimSetCreateContainerComponent implements OnInit {
     simSet: SimSetDTO = {} as SimSetDTO;
     views = Views;
-    breadcrumbs: Breadcrumb[] = [{ label: "SimSets", route: ["/sim-set"] }, { label: "Create New SimSet" }];
+    breadcrumbs: Breadcrumb[] = [{ label: "Experiments", route: ["/experiment"] }, { label: "New", route: ["/experiment/new"] }, { label: "Gradient ascent" }];
     isCloning: boolean = false;
     errors: string[] = [];
     creating: boolean = false;
@@ -44,20 +45,20 @@ export class SimSetCreateContainerComponent implements OnInit {
         const pin = this.activatedRoute.snapshot.queryParamMap.get("pinOrgConfig");
         if (pin && Number.isInteger(Number(pin))) {
             this.pinOrgConfigId = Number(pin);
-            this.breadcrumbs = [{ label: "SimSets", route: ["/sim-set"] }, { label: `Fixed draws of org config ${pin}` }];
+            this.breadcrumbs = [{ label: "Experiments", route: ["/experiment"] }, { label: "New", route: ["/experiment/new"] }, { label: `Fixed draws of org config ${pin}` }];
             return;
         }
         if (!cloneId && this.activatedRoute.snapshot.queryParamMap.get("tab") === "range" && this.series.length > 0) this.activeTab = "range";
 
         if (cloneId) {
             this.isCloning = true;
-            this.breadcrumbs = [{ label: "SimSets", route: ["/sim-set"] }, { label: `Clone SimSet ${cloneId}` }];
+            this.breadcrumbs = [{ label: "Experiments", route: ["/experiment"] }, { label: "New", route: ["/experiment/new"] }, { label: `Clone SimSet ${cloneId}` }];
 
             // Load the simSet to clone
             // the summary carries the settings without the org config tensors
             this.analystService.getSimSetSummary$(Number(cloneId)).subscribe((simSet) => {
                 // Remove the ID so it creates a new one, and the results and version, which a new SimSet has none of
-                const { id, optimiserStates, version, currentOptimiserStateId, ...simSetWithoutId } = simSet as any;
+                const { id, optimiserStates, version, currentOptimiserStateId, experimentId, cell, ...simSetWithoutId } = simSet as any;
 
                 // Update description to indicate it's a clone
                 this.simSet = {
@@ -89,16 +90,19 @@ export class SimSetCreateContainerComponent implements OnInit {
         this.errors = this.validate();
         if (this.errors.length > 0) return;
         this.creating = true;
-        this.analystService.createSimSet$(this.simSet).subscribe({
-            next: (response) => {
-                this.creating = false;
-                this.router.navigate(["/sim-set", response.id]);
-            },
-            error: (error) => {
-                this.creating = false;
-                this.errors = [error?.error?.error?.message || error?.message || "SimSet creation failed"];
-            }
-        });
+        // a single gradient ascent is an experiment of one SimSet
+        this.analystService
+            .createExperiment$({ type: "gradient-ascent", modelName: this.simSet.modelName, params: { simSet: this.simSet }, name: this.simSet.description || undefined })
+            .subscribe({
+                next: (e) => {
+                    this.creating = false;
+                    this.router.navigate(["/experiment", e.id]);
+                },
+                error: (error) => {
+                    this.creating = false;
+                    this.errors = [apiError(error)];
+                }
+            });
     }
 
     /** Problems with the current optimiser parameters (empty when valid). */

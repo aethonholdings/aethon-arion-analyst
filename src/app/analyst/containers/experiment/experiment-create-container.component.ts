@@ -5,7 +5,8 @@ import { InterventionPresentation, PAIRED_EXPERIMENT_OPTIMISER } from "aethon-ar
 import { AnalystService } from "src/app/analyst/services/analyst.service";
 import { Breadcrumb } from "src/app/analyst/widgets/breadcrumbs/breadcrumbs.component";
 import { SpinnerService } from "src/app/root/components/spinner/spinner.service";
-import { modelFor, presentationOf } from "src/app/analyst/functions/models";
+import { modelFor, modelNames, presentationOf } from "src/app/analyst/functions/models";
+import { apiError } from "src/app/analyst/functions/experiments";
 import { applyFields, fieldProblems, groupFields, ParameterField, parameterFields } from "src/app/analyst/functions/parameter-form";
 
 /** The experiment's own settings; the configurator settings are the fields. */
@@ -21,7 +22,8 @@ export interface ExperimentForm {
  * configurator settings of an org config (or of an earlier experiment), edited, run as a control arm and a treatment
  * arm that differ only by the chosen intervention, with the chosen number of org configs each. The settings shown are
  * the model's presented parameters; any other setting is kept as it was in the source. Query parameters:
- * orgConfig=<id> or simSet=<id of an earlier experiment>.
+ * orgConfig=<id>, simSet=<id of an earlier experiment>, or model=<name> to start from the configurator's defaults.
+ * Creates an experiment of type "paired" (one SimSet).
  */
 @Component({
     standalone: false,
@@ -38,7 +40,7 @@ export class ExperimentCreateContainerComponent implements OnInit {
     source: string = "";
     error: string | null = null;
     submitting: boolean = false;
-    breadcrumbs: Breadcrumb[] = [{ label: "SimSets", route: ["/sim-set"] }, { label: "New paired experiment" }];
+    breadcrumbs: Breadcrumb[] = [{ label: "Experiments", route: ["/experiment"] }, { label: "New", route: ["/experiment/new"] }, { label: "Paired experiment" }];
     private _base: any = {};
 
     constructor(
@@ -79,7 +81,17 @@ export class ExperimentCreateContainerComponent implements OnInit {
                 error: (error) => (this.error = `SimSet ${simSetId} could not be loaded: ${error?.message ?? error}`)
             });
         } else {
-            this.error = "Open this page from an org config (Paired experiment) or from an earlier experiment.";
+            // the model's configurator defaults
+            const modelName = query.get("model") ?? modelNames()[0];
+            let defaults: any = null;
+            try {
+                defaults = modelFor(modelName)?.getDefaultConfigurator().defaults() ?? null;
+            } catch {
+                defaults = null;
+            }
+            this.source = "the configurator's defaults";
+            if (defaults) this._load(modelName, defaults, undefined, 30, undefined, `Paired experiment`);
+            else this.error = "Open this page from an org config (Paired experiment) or from an earlier experiment.";
         }
     }
 
@@ -116,13 +128,12 @@ export class ExperimentCreateContainerComponent implements OnInit {
         this.submitting = true;
         this.spinnerService.show("Creating the experiment...");
         this.analystService
-            .createSimSet$({
+            .createExperiment$({
+                type: "paired",
                 modelName: this.modelName,
-                description: this.form.description,
-                optimiserName: PAIRED_EXPERIMENT_OPTIMISER,
-                simConfigParams: { days: this.form.days, randomStreamType: "random" },
-                optimiserParams: this._params()
-            } as any)
+                name: this.form.description || undefined,
+                params: { ...this._params(), days: this.form.days, randomStreamType: "random", description: this.form.description }
+            })
             .pipe(
                 finalize(() => {
                     this.submitting = false;
@@ -130,8 +141,8 @@ export class ExperimentCreateContainerComponent implements OnInit {
                 })
             )
             .subscribe({
-                next: (simSet: any) => this.router.navigate(["/sim-set", simSet.id]),
-                error: (error) => (this.error = `The experiment could not be created: ${error?.message ?? error}`)
+                next: (e) => this.router.navigate(["/experiment", e.id]),
+                error: (error) => (this.error = `The experiment could not be created: ${apiError(error)}`)
             });
     }
 

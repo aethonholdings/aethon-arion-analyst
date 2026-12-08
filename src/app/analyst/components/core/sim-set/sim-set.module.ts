@@ -1,3 +1,4 @@
+import { RouterModule } from "@angular/router";
 import { NgModule } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { SimSetComponent } from "./views/top/sim-set.component";
@@ -20,7 +21,7 @@ import { OrgConfigModule } from "../org-config/org-config.module";
         SimSetStateTransitionsComponent,
         SimSetOrgConfigViewComponent
     ],
-    imports: [CommonModule, ModelsModule, FormsModule, WidgetsModule, OrgConfigModule],
+    imports: [CommonModule, RouterModule, ModelsModule, FormsModule, WidgetsModule, OrgConfigModule],
     exports: [SimSetComponent, SimSetStateTransitionsComponent, SimSetOrgConfigViewComponent]
 })
 export class SimSetModule {}

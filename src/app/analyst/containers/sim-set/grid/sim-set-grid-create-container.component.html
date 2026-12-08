@@ -7,6 +7,14 @@
 
 <div *ngIf="error" class="alert alert-error mb-4">{{ error }}</div>
 
+<label *ngIf="simSets && !error" class="form-control max-w-xl" data-testid="grid-template-picker">
+    <span class="label-text">Template SimSet</span>
+    <select class="select select-bordered select-sm" name="template" [ngModel]="null" (ngModelChange)="pick($event)">
+        <option [ngValue]="null" disabled>Choose the SimSet whose settings the grid copies</option>
+        <option *ngFor="let s of simSets" [ngValue]="s.id">{{ s.id }} · {{ s.modelName }} · {{ s.description }}</option>
+    </select>
+</label>
+
 <ng-container *ngIf="template && !error">
     <p class="text-sm opacity-70 mb-4">Template: {{ template.modelName }} · {{ template.optimiserName }} · "{{ template.description }}"</p>
 

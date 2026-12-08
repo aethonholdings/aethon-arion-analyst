@@ -40,7 +40,7 @@
             </div>
         </div>
         <p class="mb-4">{{ verdict(r) }}</p>
-        <a class="btn btn-sm" [routerLink]="['/experiment/new']" [queryParams]="{ simSet: simSet.id }">Run again with more org configs</a>
+        <a class="btn btn-sm" [routerLink]="['/experiment/new/paired']" [queryParams]="{ simSet: simSet.id }">Run again with more org configs</a>
     </ng-container>
     <ng-template #running>
         <p class="opacity-70 my-4">The effect is calculated when both arms have finished.</p>

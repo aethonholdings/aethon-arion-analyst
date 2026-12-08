@@ -7,6 +7,7 @@
             <th scope="col">Model name</th>
             <th scope="col">Optimiser</th>
             <th scope="col">Configurator</th>
+            <th scope="col">Experiment</th>
             <th scope="col">Description</th>
             <th scope="col">State</th>
             <th scope="col" class="w-48">Progress</th>
@@ -21,6 +22,9 @@
             <td>{{ simSet.modelName }}</td>
             <td>{{ simSet.optimiserName }}</td>
             <td>{{ simSet.configuratorName }}</td>
+            <td>
+                <a *ngIf="$any(simSet).experimentId as e" class="link" [routerLink]="['/experiment', e]" (click)="$event.stopPropagation()">{{ e }}</a>
+            </td>
             <td>{{ simSet.description }}</td>
             <td>
                 <arion-status-indicator [status]="simSet.state"></arion-status-indicator>

@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { Router } from "@angular/router";
 import { SimSetDTO } from "aethon-arion-pipeline";
 import { C1ModelName, C1OptimiserNames } from "aethon-arion-c1";
-import { catchError, concatMap, defer, from, map, of, toArray } from "rxjs";
+import { apiError } from "src/app/analyst/functions/experiments";
 import { AnalystService } from "src/app/analyst/services/analyst.service";
 import { ModelService } from "src/app/analyst/services/model.service";
 import { c1GradientAscentDefaultOptimiserParams } from "src/app/analyst/components/models/c1/constants/analyst-c1.constants";
@@ -65,7 +65,7 @@ export class C1StructureRangeComponent {
         return model.getOptimiser(simSet.optimiserName as string).validateParameters(simSet.optimiserParams);
     }
 
-    /** Creates the SimSets one after another; opens the SimSet list when all were created, else lists the failures. */
+    /** Creates the sweep as one experiment (all SimSets in one transaction) and opens it. */
     create(): void {
         this.errors = [];
         const todo = this.creatable;
@@ -81,30 +81,29 @@ export class C1StructureRangeComponent {
             }
         }
         this.creating = true;
-        this.progress = { done: 0, total: todo.length, current: this.name(todo[0]) };
-        from(todo)
-            .pipe(
-                concatMap((c) =>
-                    defer(() => {
-                        if (this.progress) this.progress.current = this.name(c);
-                        return this.analystService.createSimSet$(simSetFor(this.simSet, c.spans, c.layers, this.prefix));
-                    }).pipe(
-                        map(() => null as string | null),
-                        catchError((error) => of(`${this.name(c)}: ${error?.error?.error?.message || error?.message || "creation failed"}`)),
-                        map((outcome) => {
-                            if (this.progress) this.progress.done++;
-                            return outcome;
-                        })
-                    )
-                ),
-                toArray()
-            )
-            .subscribe((outcomes) => {
-                this.creating = false;
-                this.progress = null;
-                const failed = outcomes.filter((o): o is string => o !== null);
-                if (failed.length === 0) this.router.navigate(["/sim-set"]);
-                else this.errors = [`${todo.length - failed.length} of ${todo.length} SimSets created; these failed:`, ...failed];
+        this.progress = { done: 0, total: todo.length, current: `${todo.length} SimSets` };
+        this.analystService
+            .createExperiment$({
+                type: "c1-structure-sweep",
+                modelName: C1ModelName,
+                params: {
+                    template: this.simSet,
+                    spans: { min: this.range.spansMin, max: this.range.spansMax },
+                    layers: { min: this.range.layersMin, max: this.range.layersMax },
+                    prefix: this.prefix
+                }
+            })
+            .subscribe({
+                next: (e) => {
+                    this.creating = false;
+                    this.progress = null;
+                    this.router.navigate(["/experiment", e.id]);
+                },
+                error: (error) => {
+                    this.creating = false;
+                    this.progress = null;
+                    this.errors = [`Nothing was created: ${apiError(error)}`];
+                }
             });
     }
 }

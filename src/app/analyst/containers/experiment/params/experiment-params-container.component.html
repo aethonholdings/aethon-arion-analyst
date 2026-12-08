@@ -1,0 +1,86 @@
+<arion-breadcrumbs [breadcrumbs]="breadcrumbs"></arion-breadcrumbs>
+<h2>{{ type?.label ?? "New experiment" }}</h2>
+<p *ngIf="type" class="text-sm opacity-70 max-w-4xl">{{ type.description }}</p>
+
+<div *ngIf="error" class="alert alert-error my-4" role="alert">{{ error }}</div>
+
+<div *ngIf="type && !error" class="grid grid-cols-1 xl:grid-cols-5 gap-8 mt-4">
+    <form class="xl:col-span-3 grid gap-4" (ngSubmit)="create()">
+        <fieldset class="grid grid-cols-2 gap-4">
+            <label class="form-control">
+                <span class="label-text">Name</span>
+                <input class="input input-bordered input-sm" name="name" [(ngModel)]="name" placeholder="Default: the type's name" />
+            </label>
+            <label class="form-control">
+                <span class="label-text">Model</span>
+                <input class="input input-bordered input-sm" name="model" [value]="modelName" disabled />
+            </label>
+            <label class="form-control col-span-2">
+                <span class="label-text">Description</span>
+                <input class="input input-bordered input-sm" name="description" [(ngModel)]="description" />
+            </label>
+        </fieldset>
+        <p *ngIf="parentExperimentId" class="text-sm opacity-70">From experiment <a class="link" [routerLink]="['/experiment', parentExperimentId]">{{ parentExperimentId }}</a>, recorded as its parent.</p>
+
+        <div class="flex gap-2">
+            <button type="button" class="btn btn-xs" (click)="toggleJson()">{{ json ? "Form" : "JSON" }}</button>
+            <button type="button" class="btn btn-xs btn-ghost" (click)="resetDefaults()">Defaults</button>
+        </div>
+
+        <textarea *ngIf="json" class="textarea textarea-bordered font-mono text-xs h-96" name="json" [(ngModel)]="jsonText" (ngModelChange)="changed()"></textarea>
+
+        <ng-container *ngIf="!json">
+            <details *ngFor="let g of groups" class="collapse collapse-arrow bg-base-100 border border-base-300" [open]="g.fields.length <= 12">
+                <summary class="collapse-title text-sm font-medium">{{ g.label }} <span class="opacity-60">({{ g.fields.length }})</span></summary>
+                <div class="collapse-content grid grid-cols-2 lg:grid-cols-3 gap-3">
+                    <label *ngFor="let f of g.fields" class="form-control" [class.col-span-2]="f.kind === 'json' || f.kind === 'numbers' || f.kind === 'texts'" [title]="f.path">
+                        <span class="label-text">{{ f.label }}<span *ngIf="f.kind === 'numbers' || f.kind === 'texts'" class="opacity-60"> (comma separated)</span></span>
+                        <ng-container [ngSwitch]="f.kind">
+                            <input *ngSwitchCase="'boolean'" type="checkbox" class="checkbox checkbox-sm" [name]="f.path" [(ngModel)]="f.value" (ngModelChange)="changed()" />
+                            <input *ngSwitchCase="'number'" type="number" step="any" class="input input-bordered input-sm" [name]="f.path" [(ngModel)]="f.value" (ngModelChange)="changed()" />
+                            <textarea *ngSwitchCase="'json'" class="textarea textarea-bordered font-mono text-xs" rows="2" [name]="f.path" [(ngModel)]="f.value" (ngModelChange)="changed()"></textarea>
+                            <input *ngSwitchDefault class="input input-bordered input-sm" [name]="f.path" [(ngModel)]="f.value" (ngModelChange)="changed()" />
+                        </ng-container>
+                    </label>
+                </div>
+            </details>
+        </ng-container>
+
+        <ul *ngIf="problems().length > 0" class="text-error text-sm list-disc ml-5" data-testid="experiment-problems">
+            <li *ngFor="let p of problems()">{{ p }}</li>
+        </ul>
+        <div class="flex justify-end">
+            <button type="submit" class="btn btn-primary" [disabled]="!canCreate()">Create {{ preview?.items?.length ?? 0 }} SimSets</button>
+        </div>
+    </form>
+
+    <aside class="xl:col-span-2" data-testid="experiment-preview">
+        <div class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+                <h3 class="card-title text-base">Preview <span *ngIf="previewing" class="loading loading-spinner loading-xs"></span></h3>
+                <ng-container *ngIf="preview as p">
+                    <div *ngIf="p.estimate" class="stats stats-vertical lg:stats-horizontal">
+                        <div class="stat px-3 py-2"><div class="stat-title">SimSets</div><div class="stat-value text-xl">{{ p.items.length }}</div></div>
+                        <div class="stat px-3 py-2"><div class="stat-title">Runs{{ p.estimate.perStep ? " per step" : "" }}</div><div class="stat-value text-xl">{{ p.estimate.runs | number }}</div></div>
+                        <div class="stat px-3 py-2"><div class="stat-title">CPU</div><div class="stat-value text-xl">{{ hours(p.estimate.cpuSeconds) }}</div></div>
+                        <div class="stat px-3 py-2"><div class="stat-title">Org configs</div><div class="stat-value text-xl">{{ megabytes(p.estimate.bytes) }}</div></div>
+                    </div>
+                    <p class="text-xs opacity-60">Rough: about 10 runs per org config and, for a gradient ascent, 30 org configs per design point.</p>
+                    <ul *ngIf="p.notes.length" class="text-sm list-disc ml-5 opacity-80">
+                        <li *ngFor="let n of p.notes">{{ n }}</li>
+                    </ul>
+                    <table class="table table-xs">
+                        <thead><tr><th>SimSet</th><th class="text-right">Agents</th></tr></thead>
+                        <tbody>
+                            <tr *ngFor="let item of showAll ? p.items : p.items.slice(0, 25)">
+                                <td>{{ item.description }}</td>
+                                <td class="text-right">{{ item.agents ?? "?" }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <button *ngIf="p.items.length > 25 && !showAll" type="button" class="btn btn-xs btn-ghost" (click)="showAll = true">All {{ p.items.length }}</button>
+                </ng-container>
+            </div>
+        </div>
+    </aside>
+</div>

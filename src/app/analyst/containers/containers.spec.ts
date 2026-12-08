@@ -1,4 +1,5 @@
 import { Subject, of, throwError } from "rxjs";
+import { experimentTypeFor } from "aethon-arion-pipeline";
 import { SimSetViewContainerComponent } from "./sim-set/view/sim-set-view-container.component";
 import { C1StructureRangeComponent } from "../components/models/c1/components/c1-structure-range/c1-structure-range.component";
 import { OptimiserStateViewContainerComponent } from "./optimiser-state/view/optimiser-state-view-container.component";
@@ -133,8 +134,8 @@ describe("OrgConfigIndexContainerComponent", () => {
 
 describe("SimSetCreateContainerComponent", () => {
     const make = () => {
-        const service: any = jasmine.createSpyObj("AnalystService", ["createSimSet$", "getSimSetSummary$"]);
-        service.createSimSet$.and.returnValue(of({ id: 12 }));
+        const service: any = jasmine.createSpyObj("AnalystService", ["createExperiment$", "getSimSetSummary$"]);
+        service.createExperiment$.and.returnValue(of({ id: 12 }));
         const r = router();
         const models: any = { getModels: () => [C1] };
         const c = new SimSetCreateContainerComponent(service, r, route() as any, models);
@@ -146,20 +147,20 @@ describe("SimSetCreateContainerComponent", () => {
         (params.parameterSpace[0].domain as any).min = 10; // spans min above max
         c.simSet = { modelName: "C1", optimiserParams: params } as any;
         c.createSimSet();
-        expect(service.createSimSet$).not.toHaveBeenCalled();
+        expect(service.createExperiment$).not.toHaveBeenCalled();
         expect(c.errors.length).toBeGreaterThan(0);
     });
-    it("submits a valid SimSet and navigates to it", () => {
+    it("submits a valid SimSet as a one-SimSet gradient ascent experiment and opens the experiment", () => {
         const { c, service, r } = make();
-        c.simSet = { modelName: "C1", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
+        c.simSet = { modelName: "C1", description: "d", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
         c.createSimSet();
-        expect(service.createSimSet$).toHaveBeenCalled();
-        expect(r.navigate).toHaveBeenCalledWith(["/sim-set", 12]);
+        expect(service.createExperiment$).toHaveBeenCalledWith({ type: "gradient-ascent", modelName: "C1", params: { simSet: c.simSet }, name: "d" });
+        expect(r.navigate).toHaveBeenCalledWith(["/experiment", 12]);
     });
     it("shows it is creating until the server answers", () => {
         const { c, service } = make();
         const answer = new Subject<any>();
-        service.createSimSet$.and.returnValue(answer);
+        service.createExperiment$.and.returnValue(answer);
         c.simSet = { modelName: "C1", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
         c.createSimSet();
         expect(c.creating).toBeTrue();
@@ -168,7 +169,7 @@ describe("SimSetCreateContainerComponent", () => {
     });
     it("shows the server's error message when creation fails", () => {
         const { c, service } = make();
-        service.createSimSet$.and.returnValue(throwError(() => ({ error: { error: { message: "Invalid optimiser parameters: x" } } })));
+        service.createExperiment$.and.returnValue(throwError(() => ({ error: { error: { message: "Invalid optimiser parameters: x" } } })));
         c.simSet = { modelName: "C1", optimiserParams: c1GradientAscentDefaultOptimiserParams() } as any;
         c.createSimSet();
         expect(c.errors).toEqual(["Invalid optimiser parameters: x"]);
@@ -285,9 +286,9 @@ describe("ExperimentCreateContainerComponent", () => {
         expect(c.error).toContain("declares no interventions");
     });
 
-    it("submits a control experiment SimSet and reports invalid input", () => {
+    it("submits a paired experiment and reports invalid input", () => {
         let body: any = null;
-        const service: any = { getOrgConfig$: () => of({ ...orgConfig, configuratorParams: { modelName: "C1", ...orgConfig.configuratorParams } }), createSimSet$: (b: any) => { body = b; return of({ id: 42 }); } };
+        const service: any = { getOrgConfig$: () => of({ ...orgConfig, configuratorParams: { modelName: "C1", ...orgConfig.configuratorParams } }), createExperiment$: (b: any) => { body = b; return of({ id: 42 }); } };
         const c = create({ orgConfig: "7" }, service);
         c.ngOnInit();
         c.form!.orgConfigs = 1;
@@ -296,11 +297,12 @@ describe("ExperimentCreateContainerComponent", () => {
         expect(body).toBeNull(); // not submitted while invalid
         c.form!.orgConfigs = 200;
         c.submit();
+        expect(body.type).toBe("paired");
         expect(body.modelName).toBe("C1");
-        expect(body.optimiserName).toBe("PairedExperimentOptimiser");
-        expect(body.optimiserParams.orgConfigs).toBe(200);
-        expect(body.optimiserParams.intervention).toBe("board.controlStep");
-        expect(body.simConfigParams).toEqual({ days: 5, randomStreamType: "random" });
+        expect(body.params.orgConfigs).toBe(200);
+        expect(body.params.intervention).toBe("board.controlStep");
+        expect([body.params.days, body.params.randomStreamType]).toEqual([5, "random"]);
+        expect(body.params.config.spans).toBeDefined();
     });
 
     it("doubles the org configs when re-running an earlier experiment", () => {
@@ -500,14 +502,14 @@ describe("SimConfigViewContainerComponent org config tab", () => {
 
 describe("C1StructureRangeComponent (spans × layers set)", () => {
     const make = () => {
-        const service: any = jasmine.createSpyObj("AnalystService", ["createSimSet$"]);
-        service.createSimSet$.and.returnValue(of({ id: 1 }));
+        const service: any = jasmine.createSpyObj("AnalystService", ["createExperiment$"]);
+        service.createExperiment$.and.returnValue(of({ id: 9 }));
         const r = router();
         const c = new C1StructureRangeComponent(service, r, { getModels: () => [C1] } as any);
         return { c, service, r };
     };
 
-    it("creates one named SimSet per combination, spans and layers fixed, other settings shared, large ones left out", () => {
+    it("creates the set as one structure sweep experiment, large combinations left out, and opens it", () => {
         const { c, service, r } = make();
         c.range = { spansMin: 4, spansMax: 5, layersMin: 3, layersMax: 5 };
         c.prefix = "F, I purposeful";
@@ -519,42 +521,34 @@ describe("C1StructureRangeComponent (spans × layers set)", () => {
             "F, I purposeful · Span 5 · Layers 4"
         ]);
         c.create();
-        const sent = service.createSimSet$.calls.allArgs().map((a: any[]) => a[0]);
-        expect(sent.map((x: any) => x.description)).toEqual(c.creatable.map((x) => c.name(x)));
-        const fixed = (x: any, id: string) => x.optimiserParams.parameterSpace.find((p: any) => p.id === id).domain;
-        expect(fixed(sent[1], "spans")).toEqual({ type: "discrete", default: 4, optimise: false });
-        expect(fixed(sent[1], "layers")).toEqual({ type: "discrete", default: 4, optimise: false });
-        expect(sent.every((x: any) => x.modelName === "C1" && x.optimiserName === "C1GradientAscentOptimiser")).toBeTrue();
-        expect(fixed(sent[0], "gains.incentive")).toEqual(fixed(c.simSet, "gains.incentive"));
-        expect(r.navigate).toHaveBeenCalledWith(["/sim-set"]);
+        const body = service.createExperiment$.calls.mostRecent().args[0];
+        expect(body.type).toBe("c1-structure-sweep");
+        expect(body.params).toEqual({ template: c.simSet, spans: { min: 4, max: 5 }, layers: { min: 3, max: 5 }, prefix: "F, I purposeful" });
+        // the pipeline expands it as the form listed it
+        const items = experimentTypeFor(C1 as any, "c1-structure-sweep").expand(C1 as any, body.params).items;
+        expect(items.map((x) => x.simSet.description)).toEqual(c.creatable.map((x) => c.name(x)));
+        expect(r.navigate).toHaveBeenCalledWith(["/experiment", 9]);
     });
 
-    it("lists the combinations that failed and keeps the ones created", () => {
+    it("shows the server's reason when nothing was created", () => {
         const { c, service, r } = make();
-        let n = 0;
-        service.createSimSet$.and.callFake(() => (++n === 2 ? throwError(() => ({ message: "boom" })) : of({ id: n })));
+        service.createExperiment$.and.returnValue(throwError(() => ({ error: { message: ["Spans: boom"] } })));
         c.range = { spansMin: 2, spansMax: 3, layersMin: 2, layersMax: 2 };
         c.create();
-        expect(c.errors).toEqual(["1 of 2 SimSets created; these failed:", "Span 3 · Layers 2: boom"]);
+        expect(c.errors).toEqual(["Nothing was created: Spans: boom"]);
+        expect(c.creating).toBeFalse();
         expect(r.navigate).not.toHaveBeenCalled();
     });
 
-    it("shows progress while creating: how many are done and which one is being created", () => {
+    it("shows it is creating until the server answers", () => {
         const { c, service } = make();
-        const pending: Subject<any>[] = [];
-        service.createSimSet$.and.callFake(() => {
-            const s = new Subject<any>();
-            pending.push(s);
-            return s;
-        });
+        const answer = new Subject<any>();
+        service.createExperiment$.and.returnValue(answer);
         c.range = { spansMin: 2, spansMax: 4, layersMin: 2, layersMax: 2 };
         c.create();
         expect(c.creating).toBeTrue();
-        expect(c.progress).toEqual({ done: 0, total: 3, current: "Span 2 · Layers 2" });
-        pending[0].next({ id: 1 }); pending[0].complete();
-        expect(c.progress).toEqual({ done: 1, total: 3, current: "Span 3 · Layers 2" });
-        pending[1].next({ id: 2 }); pending[1].complete();
-        pending[2].next({ id: 3 }); pending[2].complete();
+        expect(c.progress?.total).toBe(3);
+        answer.next({ id: 1 }); answer.complete();
         expect(c.creating).toBeFalse();
         expect(c.progress).toBeNull();
     });
@@ -563,14 +557,14 @@ describe("C1StructureRangeComponent (spans × layers set)", () => {
         const { c, service } = make();
         c.range = { spansMin: 5, spansMax: 5, layersMin: 5, layersMax: 6 };
         c.create();
-        expect(service.createSimSet$).not.toHaveBeenCalled();
+        expect(service.createExperiment$).not.toHaveBeenCalled();
         expect(c.errors[0]).toContain("create no SimSet");
     });
 });
 
 describe("SimSetCreateContainerComponent tabs", () => {
     const withQuery = (q: any) => ({ snapshot: { paramMap: { get: () => null }, queryParamMap: { get: (k: string) => q[k] ?? null } } }) as any;
-    const service: any = jasmine.createSpyObj("AnalystService", ["createSimSet$", "getSimSetSummary$"]);
+    const service: any = jasmine.createSpyObj("AnalystService", ["createExperiment$", "getSimSetSummary$"]);
     service.getSimSetSummary$.and.returnValue(of({ id: 2, description: "x", optimiserParams: {} }));
 
     it("opens the single SimSet form by default and when cloning, the set form with ?tab=range", () => {
@@ -588,9 +582,9 @@ describe("SimSetCreateContainerComponent tabs", () => {
 
 describe("SimSetGainsCreateComponent (optimise on one org config's fixed draws)", () => {
     const make = (pin: any) => {
-        const service: any = jasmine.createSpyObj("AnalystService", ["getOrgConfigDrawPin$", "createSimSet$"]);
+        const service: any = jasmine.createSpyObj("AnalystService", ["getOrgConfigDrawPin$", "createExperiment$"]);
         service.getOrgConfigDrawPin$.and.returnValue(of(pin));
-        service.createSimSet$.and.returnValue(of({ id: 77 }));
+        service.createExperiment$.and.returnValue(of({ id: 77 }));
         const r = router();
         const c = new SimSetGainsCreateComponent(service, r, { getModels: () => [C1] } as any);
         c.orgConfigId = pin.orgConfigId;
@@ -607,8 +601,10 @@ describe("SimSetGainsCreateComponent (optimise on one org config's fixed draws)"
         expect(c.lockedValues["layers"]).toBe("3");
         c.create();
         expect(c.errors).toEqual([]);
-        expect(service.createSimSet$.calls.mostRecent().args[0].optimiserParams.init.config.drawSeed).toBe(987654321);
-        expect(r.navigate).toHaveBeenCalledWith(["/sim-set", 77]);
+        const body = service.createExperiment$.calls.mostRecent().args[0];
+        expect(body.type).toBe("fixed-draws");
+        expect(body.params.simSet.optimiserParams.init.config.drawSeed).toBe(987654321);
+        expect(r.navigate).toHaveBeenCalledWith(["/experiment", 77]);
     });
 
     it("shows why an org config cannot be pinned and offers nothing to create", () => {
@@ -616,7 +612,7 @@ describe("SimSetGainsCreateComponent (optimise on one org config's fixed draws)"
         expect(c.simSet).toBeNull();
         expect(c.pin?.reason).toContain("per-replicate");
         c.create();
-        expect(service.createSimSet$).not.toHaveBeenCalled();
+        expect(service.createExperiment$).not.toHaveBeenCalled();
     });
 });
 

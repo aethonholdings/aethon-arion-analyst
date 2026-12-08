@@ -24,6 +24,11 @@ import { OrgConfigViewContainerComponent } from './org-config/view/org-config-vi
 import { OrgConfigIndexContainerComponent } from './org-config/index/org-config-index-container.component';
 import { SimSetOrgConfigContainerComponent } from './sim-set/org-config/sim-set-org-config-container.component';
 
+import { ExperimentIndexContainerComponent } from "./experiment/index/experiment-index-container.component";
+import { ExperimentCatalogueContainerComponent } from "./experiment/catalogue/experiment-catalogue-container.component";
+import { ExperimentParamsContainerComponent } from "./experiment/params/experiment-params-container.component";
+import { ExperimentViewContainerComponent } from "./experiment/view/experiment-view-container.component";
+
 @NgModule({
     declarations: [
         SimSetIndexContainerComponent,
@@ -42,7 +47,11 @@ import { SimSetOrgConfigContainerComponent } from './sim-set/org-config/sim-set-
         SimSetSummaryComponent,
         SimSetGainsCreateComponent,
         DesignPointIndexContainerComponent,
-        DesignPointViewContainerComponent
+        DesignPointViewContainerComponent,
+        ExperimentIndexContainerComponent,
+        ExperimentCatalogueContainerComponent,
+        ExperimentParamsContainerComponent,
+        ExperimentViewContainerComponent
     ],
     imports: [CommonModule, FormsModule, RouterModule, WidgetsModule, AnalystComponentModule, ResultModule, ModelsModule],
     exports: [SimSetIndexContainerComponent, SimSetViewContainerComponent, ResultViewContainerComponent]
